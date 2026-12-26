@@ -18,6 +18,9 @@ const HELP = `Write iOS and Android apps in Blood.
   --dry-run                     for add: show the changes without making them
   blood-native module <json>    print a typed Blood module from a contract
     --check <file>              fail if the generated file is missing or stale
+  blood-native migrate --from <version> --to <version>   preview app source changes
+    --pass <name>               preview a compiler pass instead of a version change
+    --apply                     write the reviewed changes
   blood-native doctor           check what this computer needs
   blood-native sync             write the Blood workspace, for your editor
 
@@ -64,6 +67,19 @@ const commands = {
     }
     const { addBattery } = await import('../tools/add.mjs')
     addBattery(resolve(values.project), values['dry-run'], say)
+  },
+
+  async migrate() {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        project: { type: 'string', default: '.' },
+        from: { type: 'string' }, to: { type: 'string' },
+        pass: { type: 'string' }, apply: { type: 'boolean' },
+      },
+    })
+    const { migrate } = await import('../tools/migrate.mjs')
+    migrate(values)
   },
 
   async module() {

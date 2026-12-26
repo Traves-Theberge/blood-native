@@ -15,6 +15,8 @@ const HELP = `Write iOS and Android apps in Blood.
     --explore <count>           try up to 64 orders and shrink a failing one
     --seed <n> --prefix <n>     repeat a search and keep initial steps in order
   blood-native add battery      install expo-battery and write typed bindings
+  blood-native add network      read connectivity and listen for changes
+  blood-native add accelerometer  listen for motion with expo-sensors
   --dry-run                     for add: show the changes without making them
   blood-native module <json>    print a typed Blood module from a contract
     --check <file>              fail if the generated file is missing or stale
@@ -59,11 +61,11 @@ const commands = {
       allowPositionals: true,
       options: { project: { type: 'string', default: '.' }, 'dry-run': { type: 'boolean', default: false } },
     })
-    if (positionals.length !== 1 || positionals[0] !== 'battery') {
-      throw new Error('Usage: blood-native add battery [--dry-run] [--project <folder>]')
+    if (positionals.length !== 1 || !positionals[0]) {
+      throw new Error('Usage: blood-native add <battery|network|accelerometer> [--dry-run] [--project <folder>]')
     }
-    const { addBattery } = await import('../tools/add.mjs')
-    addBattery(resolve(values.project), values['dry-run'], say)
+    const { addBinding } = await import('../tools/add.mjs')
+    addBinding(positionals[0], resolve(values.project), values['dry-run'], say)
   },
 
   async module() {

@@ -19,6 +19,16 @@ Battery is the first built-in package. For other modules, [write a contract](#wr
 
 Thanks to [Venule’s library installer](https://github.com/samar-58/venule/blob/d8afc055c9406637b480e7125943c72d31ba0b18/tools/cli/src/libraries.ts#L393) for the idea of protecting local edits and [Bone Native’s feature selection](https://github.com/tuancookiez-hub/bone-native/blob/5835911f503a6eb320366f8878659f6c2e7d33bf/tools/features.py) for the optional dependency model.
 
+## Network and motion
+
+Run `npx blood-native add network` to install `expo-network`. Ask for `network_state` when the screen opens and listen with `network_changes`. Both return a `NetworkReading` on success. Its `isConnected` flag tells you whether the phone has a connection. A connected phone can still fail to reach your server. Keep a retry action and handle failed requests.
+
+Run `npx blood-native add accelerometer` to install `expo-sensors`. Check `accelerometer_available` first. While the screen is open, use `acceleration_changes` to get `x`, `y` and `z` in g. Test on a phone and keep a touch control for devices without a sensor. Check your build's motion permission settings.
+
+Both commands support `--dry-run`. Use the same message pattern as the battery example below and give each listener its own key. Treat missing or malformed readings as unknown.
+
+Thanks to the authors of [Venule](https://github.com/samar-58/venule) and [Bone Native](https://github.com/tuancookiez-hub/bone-native) for showing how other Blood apps handle device features. These recipes use Expo's native modules.
+
 ## Try the battery example
 
 [`examples/power`](../examples/power) is a runnable battery example built from the generated bindings. From a checkout with dependencies installed, run its simulated tests:
@@ -55,7 +65,7 @@ Each binding has a Blood name in `as`, one native `method` or `event`, an option
 }
 ```
 
-For a custom contract, run `npx blood-native module battery.json > src/custom.blood` in an app without the built-in battery bindings. Declare named response types such as `BatteryReading` in your app. Only `add battery` supplies that record for you. Give the output its own file. Shell redirection truncates an existing file even if generation fails.
+For a custom contract, run `npx blood-native module battery.json > src/custom.blood` in an app without the built-in battery bindings. Declare named response types such as `BatteryReading` in your app. The built-in recipes supply their own records. Give the output its own file. Shell redirection truncates an existing file even if generation fails.
 
 Declare the record in your app. Blood derives the JSON codec at compile time. Match field names to the native payload.
 

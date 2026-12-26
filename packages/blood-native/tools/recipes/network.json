@@ -1,0 +1,7 @@
+{
+  "module": "ExpoNetwork",
+  "bindings": [
+    { "method": "getNetworkStateAsync", "as": "network_state", "returns": "NetworkReading" },
+    { "event": "onNetworkStateChanged", "as": "network_changes", "returns": "NetworkReading" }
+  ]
+}

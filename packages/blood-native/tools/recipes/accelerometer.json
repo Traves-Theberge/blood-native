@@ -1,0 +1,7 @@
+{
+  "module": "ExponentAccelerometer",
+  "bindings": [
+    { "method": "isAvailableAsync", "as": "accelerometer_available", "returns": "bool" },
+    { "event": "accelerometerDidUpdate", "as": "acceleration_changes", "returns": "Acceleration" }
+  ]
+}

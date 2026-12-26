@@ -123,19 +123,22 @@ test('a repaired install can supply a new entry point', (t) => {
   assert.ok(existsSync(file))
 })
 
-for (const [key, dependency, event, field] of [
-  ['network', 'expo-network', 'onNetworkStateChanged', 'isConnected: bool'],
-  ['accelerometer', 'expo-sensors', 'accelerometerDidUpdate', 'z: f64'],
+for (const [key, dependency, module, method, event, field] of [
+  ['network', 'expo-network', 'ExpoNetwork', 'getNetworkStateAsync', 'onNetworkStateChanged', 'isConnected: bool'],
+  ['accelerometer', 'expo-sensors', 'ExponentAccelerometer', 'isAvailableAsync', 'accelerometerDidUpdate', 'z: f64'],
 ] as const) {
   test(key + ' previews, installs once and keeps user edits', (t) => {
     const { add, file, calls } = app(t)
     const binding = join(file, '..', key + '.blood')
-    assert.match(add(key, '--dry-run').stdout, new RegExp(dependency))
+    const plan = add(key, '--dry-run')
+    assert.equal(plan.status, 0, plan.stderr)
+    assert.match(plan.stdout, new RegExp(dependency))
     assert.ok(!existsSync(binding) && !existsSync(calls))
     const first = add(key)
     assert.equal(first.status, 0, first.stderr)
     const source = readFileSync(binding, 'utf8')
     assert.match(source, /^namespace power/)
+    assert.ok(source.includes(`"${module}", "${method}"`))
     assert.ok(source.includes(event) && source.includes(field))
     assert.equal(add(key).status, 0)
     writeFileSync(binding, 'mine')

@@ -1,0 +1,40 @@
+# Standalone Blood Native
+
+Run the same app on the iPhone simulator and an Android emulator. The compiler reads the app's Blood files directly. The two hosts call the same [Blood entry points](host/host.blood) and apply the resulting operations using Yoga and native views. No Node, JavaScript bundle, Metro, Expo, React Native or Gradle is needed for either build.
+
+## Try Tour
+
+Use Blood 0.0.23 and Git. Both targets fetch and check the same pinned Yoga source on first build. Android downloads ZXing Core 3.5.3 from Maven Central and verifies its SHA-256 for QR decoding.
+
+* **iOS** requires Apple silicon, Xcode and a booted arm64 iPhone simulator with iOS 17.4 or later.
+* **Android** requires JDK 21, SDK platform 36, build tools 36.0.0, platform tools, the NDK (tested with 27.1.12297006), zip and an arm64 emulator. Set JAVA_HOME, ANDROID_HOME and ANDROID_NDK_HOME. Pass the emulator serial from `adb devices`.
+
+From the repository root, choose one of these commands.
+
+```sh
+standalone/run ios
+standalone/run android examples/tour emulator-5580
+```
+
+To try a second app, run `standalone/run ios examples/counter` or `standalone/run android examples/counter emulator-5580`. Tap More twice, then Less. The counter should show 1. Run the original command again to restore Tour.
+
+These are development shells. They share Tour's identifiers, storage and bundled resources across examples on each platform. Run only trusted examples. The launcher expects a src/package.blood named app with a default State, Msg, draw and on, as in Counter. It does not generate arbitrary native projects or provision app store builds.
+
+## Verify
+
+```sh
+standalone/ios/tests/run.sh
+standalone/android/tests/services.sh emulator-5580
+standalone/android/tests/device/run.sh emulator-5580
+standalone/ios/tests/device/run.sh
+standalone/tests/pickers/run.sh
+python3 standalone/android/tests/tour.py emulator-5580
+```
+
+The Android UI test requires Tour installed on an unlocked emulator at default font size with all menu items visible. It drives the foreground app, resets the example badge, and saves captures in .build/android/screens. It skips the camera to leave permission decisions to the tester. The service tests use their own package and remove it after testing.
+
+## Boundaries
+
+[Tour coverage](../docs/STANDALONE-COVERAGE.md) lists the gaps. The iOS host uses Swift and UIKit. The Android host uses Java, JNI and Android Views. Both link Yoga for layout. The Liquid replacement runs a Blood wave simulation. The camera preview requires device testing. Android QR decoding passed a generated image test. A live lens and a physical QR code still need testing. Neither target implements all Expo services.
+
+[The iOS guide](ios/README.md) describes the call protocol. Both hosts support sqlite.execute with positional bindings. On Android use one SELECT, INSERT, UPDATE, DELETE, REPLACE, CREATE, DROP or ALTER per call. Comments, transactions, PRAGMA, CTEs and database attachments are unsupported. Device storage is local to each app.

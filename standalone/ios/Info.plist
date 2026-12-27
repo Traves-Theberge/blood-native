@@ -8,7 +8,8 @@
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>0.1</string>
 <key>MinimumOSVersion</key><string>17.4</string>
-<key>NSMotionUsageDescription</key><string>Read acceleration for interactive motion demos.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>Show your current location when you choose to share it with this app.</string>
+<key>NSMotionUsageDescription</key><string>Read motion sensor samples for interactive demos.</string>
 <key>NSCameraUsageDescription</key><string>Scan QR codes in the Tour camera demo.</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>bloodtour</string></array></dict></array>
 <key>UIAppFonts</key><array><string>Anton.ttf</string></array>

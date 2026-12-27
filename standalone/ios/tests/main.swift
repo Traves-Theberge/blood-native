@@ -191,3 +191,86 @@ for id in 504...507 {
     precondition((try? JSONSerialization.jsonObject(with: Data(reply.2.utf8))) is [String: Any])
 }
 print("Passed HTTP, sensors, network, locale, device, accessibility and battery checks")
+
+func request(_ token: Int, _ module: String, _ method: String, _ args: [Any] = [], status: Int = 200) -> String {
+    engine.onCall(token, module, method, args)
+    let deadline = Date().addingTimeInterval(4)
+    while engine.responses[token] == nil && Date() < deadline {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+    }
+    guard let reply = engine.responses[token]?.first else { fatalError("No reply from \(module).\(method)") }
+    precondition(reply.1 == status && reply.0 == (status == 200), "\(module).\(method) replied \(reply)")
+    return reply.2
+}
+
+func checkDatabase() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let path = folder.appending(component: "test.sqlite")
+    modules.installDatabase(file: path)
+    var token = 600
+    @discardableResult
+    func execute(_ sql: String, _ values: [Any] = [], status: Int = 200) -> [String: Any] {
+        token += 1
+        let body = request(token, "sqlite", "execute", [sql, values], status: status)
+        if status != 200 { return [:] }
+        return try! JSONSerialization.jsonObject(with: Data(body.utf8)) as! [String: Any]
+    }
+    execute("CREATE TABLE entries(id INTEGER PRIMARY KEY, name TEXT UNIQUE, weight REAL, payload BLOB, extra TEXT)")
+    let input = "'); DROP TABLE entries;-- 🩸\0still here"
+    let add = "INSERT INTO entries VALUES (?, ?, ?, ?, ?)"
+    let values: [Any] = [Int64.max, input, 2.5, ["base64": "AAH/"], NSNull()]
+    precondition(execute(add, values)["changes"] as? Int == 1)
+    execute(add, values, status: 409)
+    modules.installDatabase(file: path)
+    let result = execute("SELECT id, name, weight, payload, extra FROM entries WHERE name = ?", [input])
+    precondition(result["columns"] as? [String] == ["id", "name", "weight", "payload", "extra"])
+    let rows = result["rows"] as! [[Any]]
+    precondition(rows.count == 1 && (rows[0][0] as? NSNumber)?.int64Value == Int64.max)
+    precondition(rows[0][1] as? String == input && rows[0][2] as? Double == 2.5)
+    precondition(rows[0][3] as? [String: String] == ["base64": "AAH/"] && rows[0][4] is NSNull)
+    let flags = execute("SELECT ?, ?, ?", [true, false, ["base64": ""]])["rows"] as! [[Any]]
+    precondition(flags[0][0] as? Int == 1 && flags[0][1] as? Int == 0)
+    precondition(flags[0][2] as? [String: String] == ["base64": ""])
+    execute("SELECT ?", [], status: 400)
+    execute("SELECT ?", [["base64": "wrong!"]], status: 400)
+    execute("SELECT ?", [[:]], status: 400)
+    execute("DELETE FROM entries; SELECT 1", status: 400)
+    execute("ATTACH DATABASE ':memory:' AS other", status: 400)
+    execute("DELETE FROM entries\0SELECT 1", status: 400)
+    execute("BEGIN", status: 400)
+    precondition(execute("DELETE FROM entries")["changes"] as? Int == 1)
+    precondition((execute("SELECT * FROM entries")["rows"] as? [[Any]])?.isEmpty == true)
+    print("Passed SQLite persistence, bound arguments, typed rows, invalid input and deletion")
+}
+try checkDatabase()
+
+func checkSystem() {
+    var awake = false
+    var speech: [String] = []
+    var display: DisplayState? = DisplayState(width: 420, height: 920, scale: 3, brightness: 0.65)
+    let system = NativeSystem(display: { display }, awake: { awake = $0 },
+                              speak: { speech.append($0) }, stop: { speech.removeAll() })
+    modules.installSystem(system)
+    let info = request(701, "app", "info")
+    precondition((try? JSONSerialization.jsonObject(with: Data(info.utf8))) is [String: String])
+    let screen = request(702, "screen", "info")
+    let size = try! JSONSerialization.jsonObject(with: Data(screen.utf8)) as! [String: Double]
+    precondition(size == ["width": 420, "height": 920, "scale": 3])
+    precondition(Double(request(703, "screen", "brightness")) == 0.65)
+    display = nil
+    _ = request(704, "screen", "brightness", status: 503)
+    _ = request(705, "screen", "keepAwake", [true])
+    precondition(awake)
+    _ = request(706, "screen", "keepAwake", ["false"], status: 400)
+    precondition(awake)
+    _ = request(707, "screen", "keepAwake", [false])
+    precondition(!awake)
+    _ = request(708, "speech", "speak", [""], status: 400)
+    _ = request(709, "speech", "speak", ["Hello Tour"])
+    precondition(speech == ["Hello Tour"])
+    _ = request(710, "speech", "stop")
+    precondition(speech.isEmpty)
+    print("Passed metadata, injected screen, keep awake and speech checks")
+}
+checkSystem()

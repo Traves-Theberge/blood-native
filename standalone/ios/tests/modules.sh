@@ -9,5 +9,5 @@ cat > "$work/test.plist" <<'PLIST'
 PLIST
 xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios17.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
     -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker "$work/test.plist" \
-    ../Modules.swift ../Storage.swift ../Services.swift main.swift -o "$work/modules"
+    ../Modules.swift ../Storage.swift ../Services.swift ../Database.swift main.swift -o "$work/modules"
 xcrun simctl spawn "${1:-booted}" "$work/modules"

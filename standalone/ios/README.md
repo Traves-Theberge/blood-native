@@ -34,3 +34,32 @@ v.call("language", "locale", "current", "[]") { move reply => .Language(reply.bo
 The app supplies its own Language message. The first string identifies the request within the view. The next two choose the module and method. The final string encodes a JSON argument array. Complete each request once with success, status and text. Use registerCancellable for work that should stop when its view disappears. See [Services.swift](Services.swift) for URLSession and [Storage.swift](Storage.swift) for Keychain.
 
 See [coverage and remaining work](../../docs/STANDALONE-COVERAGE.md). This simulator target does not provide device signing, Android, arbitrary third-party modules or hosted build services. Check camera preview, QR scanning, motion and tactile feedback on hardware before release.
+
+## Local database
+
+The iOS host registers [sqlite.execute](Database.swift). Pass one SQL statement and one array of positional bindings. Use placeholders for data, including user input. An example argument array is
+
+```json
+["SELECT name, score FROM entries WHERE score >= ? ORDER BY score DESC LIMIT ?", [90, 20]]
+```
+
+The app creates its own schema first. A successful reply contains JSON in the response body.
+
+```json
+{"columns":["name","score"],"rows":[["Ada",98],["Sam",95]],"changes":0}
+```
+
+Bindings and results support signed 64-bit integers, finite real numbers, strings, null and blobs represented by a single field such as `{"base64":"AAH/"}`. Boolean bindings become 1 or 0. The host serializes requests off the main thread and opens the same database in Application Support for each statement with foreign keys enabled. This version accepts one statement per call and disables attachments, pragmas and explicit transactions. Invalid statements or bindings return 400, constraints return 409 and database failures return 500. Use bounded queries because each result is collected in memory. Cancelling the view discards the reply and leaves any write in progress.
+
+## App, display and speech
+
+| Call | Arguments | Result |
+| --- | --- | --- |
+| `app.info` | `[]` | JSON object with identifier, name, version and build. Missing fields are empty strings. |
+| `screen.info` | `[]` | Screen width and height in points and display scale. |
+| `screen.brightness` | `[]` | Current brightness from 0 to 1. Display reads return 503 when the view has no window. |
+| `screen.keepAwake` | `[true]` or `[false]` | Changes the app-wide idle timer. Send false when the activity ends. |
+| `speech.speak` | `["Welcome to Tour"]` | Queues text in the system voice. Success means queued. |
+| `speech.stop` | `[]` | Stops the app's speech queue immediately. |
+
+The simulator module tests use SQLite files in a temporary directory and inject display, idle timer and speaker operations. Check actual display brightness, auto-lock and spoken output on an iPhone.

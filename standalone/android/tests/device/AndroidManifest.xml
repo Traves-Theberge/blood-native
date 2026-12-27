@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.bloodnative.tour.devicetests">
+  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36"/>
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <application android:label="Blood device tests" android:allowBackup="false">
+    <receiver android:name="dev.bloodnative.tour.DeviceServices$Alarm" android:exported="false"/>
+  </application>
+  <instrumentation android:name="dev.bloodnative.tour.DeviceTests" android:targetPackage="dev.bloodnative.tour.devicetests"/>
+</manifest>

@@ -9,10 +9,8 @@ mkdir -p "$out"
 rm -rf "$app"
 mkdir "$app"
 yoga="$out/yoga"
-if [ ! -d "$yoga" ]; then
-  git clone --quiet --depth 1 --branch v3.2.1 https://github.com/facebook/yoga.git "$yoga"
-fi
-test "$(git -C "$yoga" rev-parse HEAD)" = 042f5013152eb81c1552dec945b88f7b95ca350f
+work="$out/project"
+standalone/prepare.sh "$work"
 if [ ! -f "$out/libyoga.a" ]; then
   (
     cd "$out"
@@ -21,12 +19,6 @@ if [ ! -f "$out/libyoga.a" ]; then
     xcrun libtool -static -o libyoga.a ./*.cpp.o
   )
 fi
-work="$out/project"
-mkdir -p "$work/.blood-native"
-rm -rf "$work/src" "$work/.blood-native/native" "$work/.blood-native/host"
-cp -R examples/tour/src "$work/"
-cp -R blood/native standalone/ios/host "$work/.blood-native/"
-echo 'Workspace { members: ["src", ".blood-native/native", ".blood-native/host"], toolchain: "0.0.23" }' > "$work/workspace.blood"
 (cd "$work" && blood build bn_host --release --emit staticlib --target ios-sim-arm64 -o "$out/libbloodapp.a")
 cp examples/tour/assets/{*.ttf,*.mp4,*.png,Anton-OFL.txt} "$app/"
 cp "$yoga/LICENSE" "$app/Yoga-LICENSE.txt"

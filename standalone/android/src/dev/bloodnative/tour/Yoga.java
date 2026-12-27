@@ -1,0 +1,25 @@
+package dev.bloodnative.tour;
+
+import android.view.View;
+import static android.view.View.MeasureSpec.*;
+
+final class Yoga {
+    static native long create();
+    static native void free(long root);
+    static native void add(long parent,long child);
+    static native void style(long node,String key,String value);
+    static native void layout(long root,float width,float height);
+    static native float[] frame(long node);
+    static native void measure(long node,View view);
+
+    private static int spec(float value,int mode,float density) {
+        return makeMeasureSpec(Math.max(0,Math.round(value*density)),
+            mode == 1 ? EXACTLY : mode == 2 ? AT_MOST : UNSPECIFIED);
+    }
+
+    private static float[] size(View view,float w,int wm,float h,int hm) {
+        float d = view.getResources().getDisplayMetrics().density;
+        view.measure(spec(w,wm,d),spec(h,hm,d));
+        return new float[]{view.getMeasuredWidth()/d,view.getMeasuredHeight()/d};
+    }
+}

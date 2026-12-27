@@ -39,6 +39,10 @@ final class TourController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .black
         modules.installServices()
+        modules.installDeviceServices()
+        modules.installPickers(root: view)
+        modules.installDatabase()
+        modules.installSystem(.live(view))
         _ = renderer
         engine.onChange = { [weak self] in self?.renderer.render() }
         NotificationCenter.default.addObserver(self, selector: #selector(resize), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)

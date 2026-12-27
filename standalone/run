@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+platform="${1:-}"
+case "$platform" in
+  ios|android) ;;
+  *) echo "Usage: standalone/run ios|android [app-directory] [device]" >&2; exit 2 ;;
+esac
+export BLOOD_APP="$(cd "${2:-$(dirname "$0")/../examples/tour}" && pwd)"
+exec "$(dirname "$0")/$platform/run.sh" "${3:-}"

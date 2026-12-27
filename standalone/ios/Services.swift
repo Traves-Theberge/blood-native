@@ -1,4 +1,5 @@
 import UIKit
+import AVFoundation
 import Network
 import CoreMotion
 
@@ -88,6 +89,70 @@ extension Modules {
                 timeout.cancel()
                 motion.stopAccelerometerUpdates()
             }
+        }
+    }
+}
+
+struct DisplayState {
+    let width: CGFloat
+    let height: CGFloat
+    let scale: CGFloat
+    let brightness: CGFloat
+}
+
+struct NativeSystem {
+    let display: () -> DisplayState?
+    let awake: (Bool) -> Void
+    let speak: (String) -> Void
+    let stop: () -> Void
+
+    static func live(_ view: UIView) -> NativeSystem {
+        let speaker = AVSpeechSynthesizer()
+        return NativeSystem(display: { [weak view] in
+            guard let screen = view?.window?.windowScene?.screen else { return nil }
+            return DisplayState(width: screen.bounds.width, height: screen.bounds.height,
+                                scale: screen.scale, brightness: screen.brightness)
+        }, awake: { UIApplication.shared.isIdleTimerDisabled = $0 },
+           speak: { speaker.speak(AVSpeechUtterance(string: $0)) },
+           stop: { speaker.stopSpeaking(at: .immediate) })
+    }
+}
+
+extension Modules {
+    func installSystem(_ system: NativeSystem) {
+        register("app", "info") { _, finish in
+            let app = Bundle.main
+            let info = app.infoDictionary ?? [:]
+            respond(finish, ["identifier": app.bundleIdentifier ?? "",
+                             "name": (info["CFBundleDisplayName"] ?? info["CFBundleName"]) as? String ?? "",
+                             "version": info["CFBundleShortVersionString"] as? String ?? "",
+                             "build": info["CFBundleVersion"] as? String ?? ""])
+        }
+        register("screen", "info") { _, finish in
+            guard let screen = system.display() else { return finish(false, 503, "No display") }
+            respond(finish, ["width": screen.width, "height": screen.height, "scale": screen.scale])
+        }
+        register("screen", "brightness") { _, finish in
+            guard let screen = system.display() else { return finish(false, 503, "No display") }
+            finish(true, 200, String(Double(screen.brightness)))
+        }
+        register("screen", "keepAwake") { args, finish in
+            guard args.count == 1, let value = args.first as? NSNumber,
+                  CFGetTypeID(value) == CFBooleanGetTypeID() else { return finish(false, 400, "Expected a boolean") }
+            system.awake(value.boolValue)
+            finish(true, 200, "")
+        }
+        register("speech", "speak") { args, finish in
+            guard args.count == 1, let text = args.first as? String,
+                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return finish(false, 400, "Expected text to speak")
+            }
+            system.speak(text)
+            finish(true, 200, "")
+        }
+        register("speech", "stop") { _, finish in
+            system.stop()
+            finish(true, 200, "")
         }
     }
 }

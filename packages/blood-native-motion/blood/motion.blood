@@ -1,0 +1,50 @@
+namespace app
+
+@derive(Copy, Eq, std.Json)
+pub struct Progress {
+    pub open: bool = false
+    pub hand: native.Hand = native.Hand {}
+}
+
+pub fn Progress.reverse(mut p: Progress) {
+    p.open = !p.open
+    p.hand = native.Hand {}
+}
+
+pub fn Progress.drag(mut p: Progress, d: native.Drag, displayed: f32, across: f32, down: f32) {
+    if d.phase is .Cancel {
+        p.hand = native.Hand {}
+        return
+    }
+    let length_squared = across * across + down * down
+    if length_squared <= 0.0 { return }
+    let from = if d.phase is .Start { displayed } else { p.hand.from }
+    let delta = (d.x * across + d.y * down) / length_squared
+    let speed = (d.speed_x * across + d.speed_y * down) / length_squared
+    let at = (from + delta).clamp(0.0, 1.0)
+    p.hand = native.Hand { from, at, speed, held: d.held() }
+    if d.phase is .Lift { p.open = at + speed * 0.12 >= 0.5 }
+}
+
+pub fn motion_progress<Msg>(mut v: native.View<Msg>, key: str, p: Progress, motion: native.Motion) -> f32 {
+    let target: f32 = if p.open { 1.0 } else { 0.0 }
+    v.spring_held(key, p.hand, target, motion).clamp(0.0, 1.0)
+}
+
+pub fn press_motion(s: native.Style) -> native.Style {
+    native.Style { press_scale: 0.94, press_opacity: 0.8, ..s }
+}
+
+pub fn sheet_motion(s: native.Style, progress: f32, travel: f32) -> native.Style {
+    let t = progress.clamp(0.0, 1.0)
+    native.Style { move_y: s.move_y + travel * (1.0 - t), ..s }
+}
+
+pub fn stagger_motion(s: native.Style, progress: f32, index: u64, count: u64) -> native.Style {
+    let offset: f32 = if count <= 1 { 0.0 } else { 0.6 * std.num.min(index, count - 1).to_f32() / (count - 1).to_f32() }
+    let span: f32 = if count <= 1 { 1.0 } else { 0.4 }
+    let t = ((progress - offset) / span).clamp(0.0, 1.0)
+    let eased = t * t * (3.0 - 2.0 * t)
+    let opacity = if s.opacity == native.UNSET { 1.0 } else { s.opacity }
+    native.Style { opacity: eased * opacity, move_y: s.move_y + (1.0 - eased) * 18.0, ..s }
+}

@@ -1,0 +1,41 @@
+namespace app
+
+pub const LAUNCH_MS: f32 = 0.0
+pub const TAP_MS: f32 = 800.0
+pub const STRIKE_MS: f32 = 1600.0
+pub const LAND_MS: f32 = 2400.0
+pub const ORBIT_MS: f32 = 3000.0
+
+@derive(Copy)
+pub struct Orb { pub x: f32, pub y: f32, pub scale: f32 }
+
+priv fn pulse(delta: f32) -> f32 {
+    let distance = if delta < 0.0 { -delta / 80.0 } else { delta / 220.0 }
+    if distance >= 1.0 { return 1.0 }
+    let weight = 1.0 - distance
+    1.0 + 0.32 * weight * weight
+}
+
+priv fn hop(ms: f32, start: f32, end: f32, index: f32) -> Orb {
+    let t = keyframe(ms, start, end, 0.0, 1.0)
+    let scale = if t < 0.5 { pulse(ms - start) } else { pulse(ms - end) }
+    Orb { x: (index + t) / 3.0, y: -0.64 * t * (1.0 - t), scale }
+}
+
+pub fn orbit(ms: f32) -> Orb {
+    if ms <= LAUNCH_MS { return hop(LAUNCH_MS, LAUNCH_MS, TAP_MS, 0.0) }
+    if ms < TAP_MS { return hop(ms, LAUNCH_MS, TAP_MS, 0.0) }
+    if ms < STRIKE_MS { return hop(ms, TAP_MS, STRIKE_MS, 1.0) }
+    if ms < LAND_MS { return hop(ms, STRIKE_MS, LAND_MS, 2.0) }
+    Orb { x: 1.0, y: 0.0, scale: pulse(ms - LAND_MS) }
+}
+
+pub fn keyframe(ms: f32, start: f32, end: f32, a: f32, b: f32) -> f32 {
+    if end <= start { return if ms < start { a } else { b } }
+    let t = ((ms - start) / (end - start)).clamp(0.0, 1.0)
+    a + (b - a) * t
+}
+
+pub fn crosses(previous: f32, now: f32, cue: f32) -> bool {
+    previous < cue && now >= cue
+}

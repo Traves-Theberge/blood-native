@@ -1,0 +1,45 @@
+namespace app
+
+test "the orb reaches each stop at its haptic peak" {
+    let index: f32 = 0.0
+    for ms in [LAUNCH_MS, TAP_MS, STRIKE_MS, LAND_MS] {
+        let ball = orbit(ms)
+        assert ball.x == index / 3.0
+        assert ball.y == 0.0
+        assert ball.scale > 1.31
+        assert orbit(ms + 1.0).scale < ball.scale
+        if ms > LAUNCH_MS { assert orbit(ms - 1.0).scale < ball.scale }
+        index = index + 1.0
+    }
+}
+
+test "the orb rests after landing and rewinds to the same apex" {
+    assert orbit(ORBIT_MS + 10.0).x == 1.0
+    assert orbit(ORBIT_MS).scale == 1.0
+    assert orbit((TAP_MS + STRIKE_MS) * 0.5).x == 0.5
+    assert orbit((TAP_MS + STRIKE_MS) * 0.5).y == -0.16
+    assert orbit(-1.0).x == 0.0
+}
+
+test "motion samples and cues are directional" {
+    assert keyframe(-5.0, 0.0, 10.0, 4.0, 0.0) == 4.0
+    assert keyframe(5.0, 0.0, 10.0, 4.0, 0.0) == 2.0
+    assert keyframe(10.0, 10.0, 10.0, 4.0, 0.0) == 0.0
+    assert crosses(5.0, 20.0, 12.0)
+    assert !crosses(20.0, 5.0, 12.0)
+    assert !crosses(12.0, 13.0, 12.0)
+}
+
+test "timeline can be interrupted on both platforms" {
+    for platform in [native.Platform.Ios, .Android] {
+        let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform }, draw, on)
+        t.tap("lab/play")
+        assert t.app.state.playing
+        assert t.called("motion", "hit") == "[0]"
+        t.tap("lab/reverse")
+        assert !t.app.state.playing
+        assert t.app.state.reveal.open
+        t.drag("lab/stage", -260.0, 0.0, 450.0)
+        assert !t.app.state.reveal.open
+    }
+}

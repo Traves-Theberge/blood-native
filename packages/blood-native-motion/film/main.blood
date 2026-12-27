@@ -1,0 +1,66 @@
+namespace bloodshot.native_motion
+
+priv const INK: ui.Color = ui.Color.srgb(7u8, 5u8, 7u8, 1.0)
+priv const RED: ui.Color = ui.Color.srgb(255u8, 80u8, 75u8, 1.0)
+priv const RAIL: ui.Color = ui.Color.srgb(94u8, 68u8, 71u8, 1.0)
+
+priv fn disc(mut view: ui.View<bloodshot.PreviewMsg>, key: str, x: f32, y: f32, r: f32, ink: ui.Color) {
+    let rect = ui.Rect.new(x - r, y - r, 2.0 * r, 2.0 * r)
+    let _ = bloodshot.draw_panel_spec(mut view, key, rect, bloodshot.PanelSpec { radius: r, fill: ink })
+}
+
+@derive(Copy)
+pub struct OrbitFilm { pub span: f32 }
+
+impl bloodshot.Painter for OrbitFilm {
+    fn draw(r: OrbitFilm, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let ball = orbit((sample.t_ns.to_f64() / 1000000.0).to_f32())
+        let left = 480.0 - r.span * 0.5
+        let baseline: f32 = 313.2
+        let x = left + ball.x * r.span
+        let y = baseline + ball.y * r.span
+        let radius = 38.4 * ball.scale
+        let root = v.style(ui.Style { bg: .Some(INK) })
+        v.stack("root", ui.Box { style: root, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.apple_dark())
+            let rail = ui.Rect.new(left, baseline - 1.0, r.span, 2.0)
+            let _ = bloodshot.draw_panel_spec(mut v, "rail", rail, bloodshot.PanelSpec { fill: RAIL })
+            for i in 0..4 {
+                let u = i.to_f32() / 3.0
+                let ink = if ball.x >= u { RED } else { RAIL }
+                disc(mut v, "stop$i", left + u * r.span, baseline, 7.0, ink)
+            }
+            for i in 0..32 {
+                let u = i.to_f32() / 32.0
+                let glow = ui.Color.srgb(255u8, 32u8, 20u8, 0.002 + 0.05 * u * u)
+                disc(mut v, "glow$i", x, y, radius * (2.8 - 1.8 * u), glow)
+            }
+            disc(mut v, "orb", x, y, radius, RED)
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        let seq = bloodshot.Seq.new()
+        seq.seek(bloodshot.ms(LAUNCH_MS.to_f64().to_u64()))
+        let _ = seq.beat("Launch")
+        seq.seek(bloodshot.ms(TAP_MS.to_f64().to_u64()))
+        let _ = seq.beat("Tap")
+        seq.seek(bloodshot.ms(STRIKE_MS.to_f64().to_u64()))
+        let _ = seq.beat("Strike")
+        seq.seek(bloodshot.ms(LAND_MS.to_f64().to_u64()))
+        let _ = seq.beat("Land")
+        let duration = bloodshot.ms(ORBIT_MS.to_f64().to_u64())
+        seq.seek(duration)
+        try {
+            bloodshot.run_cli(bloodshot.Scene<OrbitFilm> {
+                title: "Motion Lab", duration_ns: duration, tl: seq.compile_timeline()?
+                spec: bloodshot.CanvasSpec { shutter_samples: bloodshot.SubSamples(4u8), ..bloodshot.CanvasSpec.hd1080p60() }
+                rig: OrbitFilm { span: 691.2 }, auto_glide: true, audio: []
+            })
+        } catch {
+            e => { std.sys.Stdio.eprintln(e.detail); 1u8 }
+        }
+    }
+}

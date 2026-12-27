@@ -1,0 +1,13 @@
+{
+  "name": "blood-native-motion",
+  "version": "0.1.0-alpha.1",
+  "description": "Share Blood motion between native views and Bloodshot films.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./index.js",
+  "bin": { "blood-native-motion": "./cli.mjs" },
+  "files": ["index.js", "cli.mjs", "blood", "film", "example", "opencode.md"],
+  "peerDependencies": { "blood-native": "^0.2.2" },
+  "engines": { "node": ">=22.18" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

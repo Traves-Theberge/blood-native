@@ -62,6 +62,52 @@ test('test still forwards help and version flags to Blood', () => {
   }
 })
 
+test('an app is tested and built with the Blood it names, unless the shell names another', () => {
+  const root = folder()
+  cpSync(join(repository, 'template'), root, { recursive: true, filter: (path) => !/\.blood(-native)?$/.test(path) || /src[/\\].*\.blood$/.test(path) })
+  writeFileSync(join(root, 'test'), `
+    const { BLOOD_TOOLCHAIN, BLOOD_TOOLCHAIN_AUTO } = process.env
+    const name = BLOOD_TOOLCHAIN + ' ' + BLOOD_TOOLCHAIN_AUTO
+    const choices = [{ name: 'app.' + name, refusal: '', observation: { stop: 'Complete' } }]
+    console.log(process.argv[2] === '--json' ? JSON.stringify({ choices, passed: 1, failed: 0, exit_code: 0 }) : name)
+  `)
+  writeFileSync(join(root, 'build'), `
+    const { BLOOD_TOOLCHAIN, BLOOD_TOOLCHAIN_AUTO } = process.env
+    require('node:fs').writeFileSync(process.argv.at(-1), BLOOD_TOOLCHAIN + ' ' + BLOOD_TOOLCHAIN_AUTO)
+  `)
+  const { BLOOD_TOOLCHAIN, BLOOD_TOOLCHAIN_AUTO, ...shell } = process.env
+  const expect = (words: string, own = {}) => {
+    const env = { ...shell, BLOOD: process.execPath, BLOOD_CC: 'clang', BLOOD_WASM_LD: 'wasm-ld', ...own }
+    assert.ok(cli(['test', '--project', root], root, env).stdout.includes(` ${words}\n`))
+    assert.equal(cli(['test', '--project', root, '-k', 'one'], root, env).stdout, `${words}\n`)
+    const { status, stderr } = cli(['export', 'dist', '--project', root], root, env)
+    assert.equal(status, 0, stderr)
+    assert.equal(readFileSync(join(root, 'dist/app.wasm'), 'utf8'), words)
+  }
+  expect(`${TESTED_BLOOD} 1`)
+  expect('local 0', { BLOOD_TOOLCHAIN: 'local', BLOOD_TOOLCHAIN_AUTO: '0' })
+  const path = join(root, 'package.json')
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), 'blood-native': { blood: '1.2.3' } }))
+  expect('1.2.3 1')
+})
+
+test('a Blood that is downloaded or missing says so once', () => {
+  const root = folder()
+  cpSync(join(repository, 'template'), root, { recursive: true, filter: (path) => !/\.blood(-native)?$/.test(path) || /src[/\\].*\.blood$/.test(path) })
+  const env = { ...process.env, BLOOD: process.execPath, BLOOD_CC: 'clang', BLOOD_WASM_LD: 'wasm-ld' }
+  const download = 'blood: downloading toolchain 1.2.3 (macos-arm64) from anomalyco/blood...\n'
+  const say = (text: string) => `process.stderr.write(${JSON.stringify(text)})`
+  writeFileSync(join(root, 'test'), `${say(download)}\nconsole.log('{"choices":[{"name":"app.a","observation":{"stop":"Complete"}}],"passed":1,"failed":0,"exit_code":0}')`)
+  writeFileSync(join(root, 'build'), `${say(`query-v2\n${download}`)}\nrequire('node:fs').writeFileSync(process.argv.at(-1), '')`)
+  assert.equal(cli(['test', '--project', root], root, env).stderr, download)
+  assert.equal(cli(['export', 'dist', '--project', root], root, env).stderr, download)
+  const missing = 'blood: toolchain 1.2.3 is not installed\n'
+  writeFileSync(join(root, 'test'), `${say(missing)}\nprocess.exitCode = 2`)
+  const { status, stderr } = cli(['test', '--project', root], root, env)
+  assert.equal(status, 2)
+  assert.equal(stderr, missing)
+})
+
 test('new writes an app with its own names', () => {
   const root = join(folder(), 'My First App')
   createApp(root, { install: false, say() {} })

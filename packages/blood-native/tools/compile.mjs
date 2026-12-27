@@ -4,18 +4,25 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { assetFiles } from './project.mjs'
-import { androidTools, findBlood, findWasm2js, wasmEnvironment } from './toolchain.mjs'
+import { androidTools, bloodEnvironment, findBlood, findWasm2js, wasmEnvironment } from './toolchain.mjs'
 
 const run = promisify(execFile)
 
 export class BloodError extends Error {}
 
 const BUSY = /superseded by a newer owner/
+const DOWNLOAD = /^blood: downloading toolchain .*/m
 
 export async function blood(project, args, env = process.env) {
+  const options = { cwd: project.root, env: bloodEnvironment(project.options.blood, env), maxBuffer: 1 << 26 }
   for (let turn = 1; ; turn++) {
     try {
-      const { stdout, stderr } = await run(findBlood(), args, { cwd: project.root, env, maxBuffer: 1 << 26 })
+      const running = run(findBlood(), args, options)
+      running.child?.stderr?.on('data', (text) => {
+        const line = DOWNLOAD.exec(text)
+        if (line) console.error(line[0])
+      })
+      const { stdout, stderr } = await running
       return stdout + stderr
     } catch (error) {
       const message = tidy(`${error.stdout ?? ''}${error.stderr ?? ''}` || error.message)

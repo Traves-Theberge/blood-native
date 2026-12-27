@@ -189,3 +189,37 @@ test('clock releases the animation frame and sound forwards the cue', async (t) 
   service.hit(3)
   assert.equal(cue, 3)
 })
+
+test('flight ships the hinge module, shared solver and film together', (t) => {
+  const { cwd, demo } = setup(t)
+  demo('flight')
+  const read = (file) => readFileSync(join(cwd, file), 'utf8')
+  assert.match(read('src/timeline.blood'), /pub fn fly/)
+  assert.match(read('src/main.blood'), /fly\(mut s.ball/)
+  assert.match(read('film.blood'), /fly\(mut b/)
+  assert.match(read('modules/flight/ios/FlightHingeModule.swift'), /UIHingeInteraction/)
+  assert.throws(() => demo('flight'))
+})
+
+test('midnight shares the eclipse and keeps the painter outside app sources', (t) => {
+  const { cwd, demo } = setup(t)
+  demo('midnight')
+  for (const file of ['src/main.blood', 'film.blood']) {
+    assert.match(readFileSync(join(cwd, file), 'utf8'), /ember\(t,/)
+  }
+  assert.equal(readFileSync(join(cwd, 'face.jpg')).readUInt16BE(), 0xffd8)
+  assert.throws(() => demo('midnight'))
+})
+
+test('Phase adds film playback only when requested and preserves existing media', t => {
+  const { cwd, demo, color } = setup(t)
+  color('red', 1)
+  assert.throws(() => demo('demo', '--film', 'red.wav'), /MP4/)
+  assert.ok(!existsSync(join(cwd,'src')))
+  demo('demo', '--film', 'red.mp4')
+  const read = name => readFileSync(join(cwd,name))
+  assert.deepEqual(read('Phase.mp4'), read('red.mp4'))
+  assert.match(String(read('src/film_config.blood')), /= true/)
+  assert.ok(JSON.parse(read('package.json')).dependencies['expo-video'])
+  assert.throws(() => demo('demo','--film','red.mp4'), /Already exists/)
+})

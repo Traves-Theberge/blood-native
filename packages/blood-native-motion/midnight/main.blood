@@ -1,0 +1,139 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State {
+    ticket: bool = false
+    used: bool = false
+    shown: f32 = 0.0
+    face: str = ""
+    ms: f32 = 0.0
+    since: f32 = 0.0
+    angle: f32 = -1.0
+    wide: bool = false
+    pull: f32 = 0.0
+    held: bool = false
+}
+
+@derive(std.Json)
+struct Mark { uri: str }
+@derive(std.Json)
+pub struct Tick { pub ms: f32, pub angle: f32 }
+@derive(Eq)
+pub enum Msg { Time(f32,f32,bool), Drag(native.Drag), Face(str), Scan, Ignore }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Time(ms,angle,wide) => {
+            if wide != s.wide || ms < s.ms {
+                s.since = ms
+                s.wide = wide
+                s.held = false
+                cmds.haptic(.Heavy)
+            }
+            s.ms = ms
+            s.angle = angle
+            if !s.held {
+                let target = if s.ticket { 1.0 } else if wide && angle >= 0.0 { ((3.141593-angle)*1.15).clamp(0.0,1.0) } else { 0.0 }
+                s.pull = s.pull + (target-s.pull)*0.085
+            }
+        }
+        .Drag(d) => {
+            if s.ticket { return }
+            s.held = true
+            s.pull = (d.x.abs()/220.0).min(1.0)
+            if d.phase is .Lift && s.pull > 0.75 { s.ticket = true; s.shown = s.ms }
+            if d.phase is .Lift || d.phase is .Cancel { s.held = false; cmds.haptic(.Medium) }
+        }
+        .Face(uri) => { s.face = move uri }
+        .Scan => {
+            if s.used { s.ticket = false; s.used = false } else { s.used = true }
+            cmds.haptic(.Heavy)
+        }
+        .Ignore => {}
+    }
+}
+
+const RED: native.Color = native.rgb(0xFF3215)
+const WHITE: native.Color = native.rgb(0xFFF0DC)
+const BLACK: native.Color = native.rgb(0x090509)
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let w = v.env.width
+    let h = v.env.height
+    let wide = w > h && w > 560.0
+    v.listen("pulse","flight","clock","[]") { move result =>
+        let tick = std.json.decode<Tick>(result.body) catch { _ => return .Ignore }
+        .Time(tick.ms,tick.angle,wide)
+    }
+    if s.face.is_empty() {
+        v.call("mask","flight","face","[]") { move result =>
+            let m = std.json.decode<Mark>(result.body) catch { _ => return .Ignore }
+            .Face(m.uri.clone())
+        }
+    }
+    let t = s.ms*0.001
+    let a = breach(s.ms-s.since)
+    let k = if wide { (1.0-a)*0.83+s.pull*a } else { s.pull*0.62 }
+    let r = h*0.21
+    let cx = w*0.5
+    let cy = h*0.5
+    let iw = h*(if wide { 0.94 } else { 0.73 })*(1.0+0.022*std.f32.sin(t*2.6))
+    let gap = k*w*0.31
+    let title = native.Style { position: .Absolute, left: 0.0, width: w, text_align: .Center, color: WHITE, weight: .Bold }
+    v.col("scene",native.Style { flex: 1.0, background: BLACK, overflow: .Hidden }) { v =>
+        v.on_drag { d => .Drag(d) }
+        for i in 0..24 {
+            let b = r*(1.0+0.035*(24-i).to_f32())
+            v.space("glow$i",native.Style { position: .Absolute, left: cx-b, top: cy-b, width: b*2.0, height: b*2.0, radius: b, background: RED, opacity: 0.055 })
+        }
+        v.space("sun",native.Style { position: .Absolute, left: cx-r, top: cy-r, width: r*2.0, height: r*2.0, radius: r, background: BLACK, border_width: 3.0, border_color: WHITE })
+        if !s.face.is_empty() {
+            for i in 0..2 {
+                let left = if i == 0 { cx-gap-iw*0.5 } else { cx+gap }
+                v.col("side$i",native.Style { position: .Absolute, left, top: 0.0, width: iw*0.5+0.3, height: h, overflow: .Hidden }) { v =>
+                    v.image("face$i",s.face,.Contain,native.Style { position: .Absolute, left: -i.to_f32()*iw*0.5, top: cy-iw*(if wide { 0.862 } else { 0.755 }), width: iw, height: iw*1.5, opacity: if wide { 1.0 } else { 0.55 } })
+                }
+            }
+        }
+        for i in 0..85 {
+            let b = ember(t,i.to_i64())
+            let d = b.r*(1.0+2.0*k)
+            v.space("ash$i",native.Style { position: .Absolute, left: cx+b.x*h, top: cy+b.y*h, width: d, height: d, background: if i%7 == 0 { WHITE } else { RED } })
+        }
+        if !wide || k > 0.4 {
+            v.text("time",if wide { "00:00" } else { "23:59" },native.Style { top: if wide { cy-39.0 } else { h*0.09 }, font_size: if wide { 62.0 } else { w*0.215 }, opacity: if wide { (k-0.4)/0.6 } else { 1.0 }, ..title })
+        }
+        let deg = (s.angle*57.29578).to_i64()
+        let hint = if s.ticket { "DEMO PASS" } else if !wide { "UNFOLD AT MIDNIGHT" } else if s.held { "RELEASE FOR PASS" } else if deg < 0 { "DRAG TO OPEN" } else { "$deg°    /    SWIPE FOR PASS" }
+        v.text("hint",hint,native.Style { top: h-57.0, font: .Mono, font_size: 14.0, letter_spacing: 3.0, ..title })
+        if s.ticket {
+            let q = breach((s.ms-s.shown)*3.6+500.0)
+            let tw = (w-44.0).min(366.0)
+            let th = h.min(600.0)*0.79
+            let dark = native.Style { color: BLACK, font: .Mono, font_size: 14.0, weight: .Bold, letter_spacing: 1.0 }
+            v.col("pass",native.Style { position: .Absolute, left: cx-tw*0.5, top: cy-th*0.5+(1.0-q)*h, width: tw, height: th, background: WHITE, radius: 22.0, overflow: .Hidden }) { v =>
+                v.col("head",native.Style { background: RED, height: th*0.32, padding: 20.0 }) { v =>
+                    v.text("id","BLOOD NATIVE   /   ADMIT ONE",dark)
+                    v.text("name","MIDNIGHT",native.Style { color: BLACK, font_size: tw*0.154, weight: .Bold, letter_spacing: -2.0 })
+                }
+                v.col("body",native.Style { padding: 22.0, gap: 10.0 }) { v =>
+                    v.text("event","THE ECLIPSE TOUR",native.Style { color: BLACK, font_size: 22.0, weight: .Bold })
+                    v.text("venue","ISTANBUL   /   31 OCT",dark)
+                    v.text("seat","GATE 03    /   FLOOR    /   00:00",native.Style { font_size: 12.0, ..dark })
+                }
+                for i in 0..2 {
+                    v.space("cut$i",native.Style { position: .Absolute, left: tw*i.to_f32()-14.0, top: th*0.62, width: 28.0, height: 28.0, radius: 14.0, background: BLACK })
+                }
+                if !s.used {
+                    for i in 0..57 {
+                        let n = i.to_f32()
+                        v.space("bar$i",native.Style { position: .Absolute, left: 24.0+n*(tw-48.0)/57.0, top: th*0.68, height: th*0.105, width: 1.0+((i*i+3*i)%7).to_f32()*0.47, background: BLACK })
+                    }
+                } else {
+                    v.text("used","✓  CHECKED IN",native.Style { position: .Absolute, top: th*0.68, left: 24.0, color: RED, font_size: 28.0, weight: .Bold })
+                }
+                v.button("enter",if s.used { "Done" } else { "Simulate scan" },.Scan,native.Style { position: .Absolute, left: 20.0, bottom: 18.0, width: tw-40.0, height: 48.0, background: BLACK, color: WHITE, radius: 24.0, weight: .Bold, font_size: 17.0 })
+            }
+        }
+    }
+}

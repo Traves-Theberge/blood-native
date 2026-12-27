@@ -66,3 +66,16 @@ test "rotating the sculpture changes the camera without scrubbing" {
     t.tap("lab/deck/actions/reverse")
     assert t.app.state.angle == 0.0
 }
+
+test "the film keeps the chosen live shape" {
+    let t = native.Test.open_in<State, Msg>(State { ms: 2100.0 }, native.Env {}, draw, on)
+    if !HAS_FILM { assert t.has("lab/deck/head/count"); return }
+    t.tap("lab/deck/head/film")
+    t.reply("cinema",200,"[{},false]")
+    t.view_event("lab/movie","onFirstFrameRender","{}")
+    assert t.app.state.ready
+    t.tap("lab/show")
+    t.tap("lab/back")
+    assert t.app.state.ms == 2100.0
+    assert !t.app.state.cinema
+}

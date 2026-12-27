@@ -140,6 +140,12 @@ test "a tap counts" {
 }
 ```
 
+## One animation on the phone and in a film
+
+[Blood Native Motion](packages/blood-native-motion/README.md) is an experimental package. In Phase, drag to turn a ring into a helix, bloom or globe. [Bloodshot](https://github.com/anomalyco/bloodshot) can render the same Blood timeline to an MP4. The demo can play that export alongside its live controls.
+
+![Phase on an iPhone simulator and the matching Bloodshot film at the same moment](docs/assets/phase-live-film.jpg)
+
 ## Debug a screen
 
 [Record interactions automatically](docs/RECORDER.md) with one call in your draw function. Try the [tap meter](examples/automatic) to copy and replay a trace.

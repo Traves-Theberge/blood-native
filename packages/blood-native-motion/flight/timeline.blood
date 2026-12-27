@@ -1,0 +1,56 @@
+namespace app
+
+@derive(Copy, Eq, std.Json)
+pub struct Flight {
+    pub x: f32 = 0.19
+    pub y: f32 = 0.54
+    pub vx: f32 = 0.58
+    pub vy: f32 = -1.5
+    pub flash: f32 = 0.0
+    pub impact: f32 = 0.0
+    pub edge: f32 = 0.0
+    pub count: i64 = 0
+}
+
+pub fn fly(mut b: Flight, seconds: f32, fold: f32) {
+    let left = seconds.clamp(0.0, 0.25)
+    while left > 0.0 {
+        let dt = left.min(0.008)
+        left = left - dt
+        b.flash = (b.flash - dt * 1.7).max(0.0)
+        let prev = b.x
+        let inward: f32 = if b.x < 0.5 { 1.0 } else { -1.0 }
+        b.vx = (b.vx + inward * fold * 2.1 * dt).clamp(-2.8, 2.8)
+        b.vy = b.vy + (4.35 + fold * 2.0) * dt
+        b.x = b.x + b.vx * dt
+        b.y = b.y + b.vy * dt
+        if b.y >= 1.0 { b.y = 1.0; b.vy = -b.vy.max(2.62).min(3.06) }
+        if b.y <= 0.0 { b.y = 0.0; b.vy = b.vy.abs() }
+        if b.x >= 1.0 || b.x <= 0.0 {
+            b.x = b.x.clamp(0.0,1.0)
+            let speed = (b.vx.abs() * 0.91).max(0.70)
+            b.vx = if b.x == 0.0 { speed } else { -speed }
+        }
+        if (prev < 0.5) != (b.x < 0.5) {
+            b.count = b.count + 1
+            b.flash = 1.0
+            b.edge = b.vx
+            b.impact = b.y
+            b.vy = -1.4 - fold
+        }
+    }
+}
+
+pub fn flick(mut b: Flight, vx: f32, vy: f32) {
+    let direction: f32 = if vx.abs() > 0.12 { vx } else if b.x < 0.5 { 1.0 } else { -1.0 }
+    let speed = vx.abs().clamp(0.86, 2.65)
+    b.vx = if direction > 0.0 { speed } else { -speed }
+    b.vy = vy.clamp(-2.75, 1.4) - 0.55
+}
+
+pub fn spark(b: Flight, i: i64) -> Flight {
+    let a = i.to_f32() * 2.39996
+    let t = 1.0 - b.flash
+    let r = (0.17 + (i % 7).to_f32() * 0.054) * t
+    Flight { x: 0.5 + r * std.f32.cos(a) + b.edge * 0.12 * t, y: b.impact + r * std.f32.sin(a) + t * t * 0.5 - 0.28 * t }
+}

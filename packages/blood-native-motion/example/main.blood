@@ -2,6 +2,9 @@ namespace app
 
 @derive(Eq, std.Json)
 pub struct State {
+    cinema: bool = false
+    clip: str = ""
+    ready: bool = false
     take: i64 = 0
     angle: f32 = 0.0
     start_angle: f32 = 0.0
@@ -20,6 +23,10 @@ struct Clock { ms: f32 }
 
 @derive(Eq)
 pub enum Msg {
+    ToggleFilm
+    Loaded(str)
+    Ready
+    Show
     Link(str)
     Auto
     Play
@@ -32,6 +39,19 @@ pub enum Msg {
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     match move msg {
+        .ToggleFilm => {
+            s.cinema = !s.cinema
+            s.playing = false
+            s.ready = false
+            if !s.cinema { s.clip = "" }
+        }
+        .Loaded(url) => { s.clip = move url }
+        .Ready => { s.ready = true }
+        .Show => {
+            if !s.ready { return }
+            cmds.view_call("lab/movie","player.replay","[]")
+
+        }
         .Link(url) => {
             if url.ends_with("/demo/before") || url.ends_with("/demo/after") {
                 s = State { take: s.take + 1, animated: url.ends_with("/demo/after") }
@@ -111,6 +131,22 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
         }
     }
     v.col("lab",native.Style { flex: 1.0, background: native.rgb(0x0C0B0D) }) { v =>
+        if s.cinema {
+            if s.clip.is_empty() {
+                v.call("clip","cinema","film","[]") { move r => .Loaded(if r.ok { r.body.clone() } else { "missing" }) }
+            }
+            v.button("back","‹  Live controls",.ToggleFilm,native.Style { position: .Absolute, top: v.env.top+6.0, left: 20.0, width: 150.0, ..button })
+            v.text("heading","BLOODSHOT   /   PHASE",native.Style { position: .Absolute, top: v.env.top+h*0.24, left: 20.0, color: PAPER, ..label })
+            if !s.clip.is_empty() && s.clip != "missing" {
+                v.native("movie","ExpoVideo","{\"nativeControls\":false}",native.Style { position: .Absolute, left: 0.0, top: v.env.top+h*0.5-w*0.28125, width: w, height: w*0.5625 }) { v =>
+                    v.prop_object("player","ExpoVideo","VideoPlayer",s.clip)
+                    v.on_event("onFirstFrameRender") { move _ => .Ready }
+                    v.on_event("onMissing") { move _ => .Loaded("missing") }
+                }
+            }
+            v.button("show",if s.ready { "Play film" } else if s.clip == "missing" { "Film unavailable" } else { "Loading…" },.Show,native.Style { position: .Absolute, bottom: v.env.bottom+32.0, left: 20.0, width: w-40.0, background: FIRE, color: native.BLACK, ..button })
+            return
+        }
         let ms = s.ms
         let instant = v.env.reduce_motion || !s.animated
         let active = ((ms + TAP_MS * 0.5) / TAP_MS).min(3.0).to_i64()
@@ -145,7 +181,11 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
         v.col("deck",native.Style { position: .Absolute, left: if wide { x + w - pane - 40.0 } else { x }, top: if wide { y } else { y + upper }, height: lower, width: pane, justify: .Center, gap: if lower > 370.0 { 22.0 } else { 10.0 } }) { v =>
             v.row("head",native.Style { justify: .Between, align: .Center }) { v =>
                 v.text("title","Phase",native.Style { font_size: 44.0, letter_spacing: -1.8, weight: .Bold, color: PAPER })
-                v.text("count","0${active + 1}  /  04",native.Style { color: FIRE, ..label })
+                if HAS_FILM {
+                    v.button("film","Bloodshot film  ›",.ToggleFilm,native.Style { width: 150.0, color: FIRE, ..button })
+                } else {
+                    v.text("count","0${active + 1}  /  04",native.Style { color: FIRE, ..label })
+                }
             }
             v.row("forms",native.Style { justify: .Between }) { v =>
                 let names = ["Ring", "Helix", "Bloom", "Globe"]

@@ -1,0 +1,19 @@
+namespace app
+test "the reveal holds, then closes smoothly" {
+    assert breach(0.0) == 0.0
+    assert breach(1550.0) == 0.5
+    assert breach(2700.0) == 1.0
+}
+
+test "a short drag cancels and a full swipe opens the pass" {
+    let t = native.Test.open<State,Msg>(State {},draw,on)
+    t.drag("scene",20.0,10.0,200.0)
+    assert !t.app.state.ticket
+    t.drag("scene",250.0,0.0,400.0)
+    assert t.app.state.ticket
+    t.emit("flight","clock","{\"ms\":1200,\"angle\":3.14}")
+    t.tap("scene/pass/enter")
+    assert t.app.state.used
+    t.tap("scene/pass/enter")
+    assert !t.app.state.ticket
+}

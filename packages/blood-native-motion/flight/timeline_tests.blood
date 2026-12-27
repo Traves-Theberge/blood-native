@@ -1,0 +1,59 @@
+namespace app
+
+test "a flick crosses the seam once and reverses at the far edge" {
+    let b = Flight {}
+    flick(mut b,1.5,0.0)
+    fly(mut b,0.25,0.0)
+    assert b.count == 1
+    assert b.flash > 0.0
+    assert b.x > 0.5
+    fly(mut b,0.25,0.0)
+    fly(mut b,0.12,0.0)
+    assert b.vx < 0.0
+    fly(mut b,0.25,0.0)
+    fly(mut b,0.14,0.0)
+    assert b.count == 2
+}
+
+test "folding pulls the ball toward the crease" {
+    let flat = Flight {}
+    let book = Flight {}
+    fly(mut flat,0.2,0.0)
+    fly(mut book,0.2,0.5)
+    assert book.x > flat.x
+    assert book.vy > flat.vy
+    for i in 0..200 {
+        fly(mut book,0.12,0.5)
+        assert book.x >= 0.0 && book.x <= 1.0
+        assert book.y >= 0.0 && book.y <= 1.0
+    }
+}
+
+test "pause and reset on a wide court" {
+    for platform in [native.Platform.Ios, .Android] {
+        let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform, width: 951.0, height: 669.0 }, draw, on)
+        t.tap("flight/controls/split")
+        assert t.app.state.split
+        t.tap("flight/controls/split")
+        assert !t.app.state.split
+        t.tap("flight/controls/pause")
+        assert t.app.state.paused
+        t.tap("flight/controls/reset")
+        assert !t.app.state.paused
+        t.drag("flight/court",180.0,0.0,240.0)
+        assert t.app.state.ball.vx > 0.8
+        t.tap("flight/controls/reset")
+        assert t.app.state.ball == Flight {}
+    }
+}
+
+test "the score follows the receiving side after a throw" {
+    let t = native.Test.open_in<State, Msg>(State { wide: true },native.Env { width: 951.0, height: 669.0 }, draw,on)
+    t.drag("flight/court",400.0,0.0,300.0)
+    assert t.app.state.away == 1
+    assert t.app.state.home == 0
+    t.drag("flight/court",-390.0,0.0,300.0)
+    assert t.app.state.home == 1
+    t.tap("flight/controls/reset")
+    assert t.app.state.home == 0 && t.app.state.away == 0
+}

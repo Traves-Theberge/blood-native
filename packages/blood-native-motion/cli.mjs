@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
 const usage = [
-  'blood-native-motion init | demo [--sound hit.wav] | opencode',
+  'blood-native-motion init | midnight | flight | demo [--sound hit.wav] [--film Phase.mp4] | opencode',
   'blood-native-motion render src/timeline.blood film.mp4 [--painter main.blood] [--sound hit.wav]',
   'blood-native-motion motion comparison.mp4 [--device booted] [--base-url exp://127.0.0.1:8097]',
   'blood-native-motion capture take.mp4 [--device booted] [--seconds 20] [-- executable args...]',
@@ -182,7 +182,10 @@ async function motion(args, output, movie) {
 
 const asset = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
-function init(demo, sound) {
+function init(demo, sound, flight = false, filmPath) {
+  if (filmPath !== undefined && !/\.mp4$/i.test(filmPath)) throw Error('Pass an MP4 file')
+  const clip = filmPath && readFileSync(filmPath)
+  if (clip) available('Phase.mp4')
   const files = new Map(['motion.blood', 'timeline.blood'].map((name) => ['src/' + name, 'blood/' + name]))
   if (demo) {
     if (sound) {
@@ -195,15 +198,34 @@ function init(demo, sound) {
       files.set(name, 'example/' + name)
   } else if (!existsSync('src/package.blood'))
     throw Error('Run init in a Blood Native app with src/package.blood')
+  if (demo && !flight) files.set('src/film_config.blood', 'example/film_config.blood')
+  if (flight) {
+    for (const name of ['main.blood', 'timeline.blood', 'timeline_tests.blood'])
+      files.set('src/' + name, 'flight/' + name)
+    for (const name of [
+      'index.js', 'film.blood', 'app.json', 'modules/flight/expo-module.config.json',
+      'modules/flight/ios/FlightHingeModule.swift', 'modules/flight/ios/FlightHinge.podspec',
+    ]) files.set(name, 'flight/' + name)
+  }
+  if (flight === 'midnight') {
+    for (const name of ['main.blood', 'timeline.blood', 'timeline_tests.blood']) files.set('src/' + name, 'midnight/' + name)
+    for (const name of ['index.js', 'film.blood', 'face.jpg']) files.set(name, 'midnight/' + name)
+  }
   for (const name of files.keys()) available(name)
   mkdirSync('src', { recursive: true })
+  if (clip) writeFileSync('Phase.mp4', clip, { flag: 'wx' })
   if (sound) writeFileSync('hit.wav', readFileSync(sound), { flag: 'wx' })
   for (const [name, path] of files) {
-    let data = asset(path)
+    mkdirSync(dirname(name), { recursive: true })
+    let data = path.endsWith('.jpg') ? readFileSync(new URL(path, import.meta.url)) : asset(path)
     if (sound && name === 'index.js') data = asset('example/with-sound.js')
-    if (sound && name === 'package.json') {
+    if (clip && name === 'index.js') data += asset('example/film.js')
+    if (clip && name === 'src/film_config.blood') data = data.replace('= false', '= true')
+    if (name === 'package.json') {
       const manifest = JSON.parse(data)
-      manifest.dependencies['expo-audio'] = '~58.0.12'
+      if (flight === 'midnight' || clip) manifest.dependencies['expo-asset'] = '~58.0.21'
+      if (clip) manifest.dependencies['expo-video'] = '~58.0.14'
+      if (sound) manifest.dependencies['expo-audio'] = '~58.0.12'
       data = JSON.stringify(manifest, null, 2) + '\n'
     }
     writeFileSync(name, data, { flag: 'wx' })
@@ -294,9 +316,13 @@ function film(args) {
 }
 
 async function main([command, ...args]) {
+  if (command === 'midnight' && !args.length) return init(true, undefined, 'midnight')
+  if (command === 'flight' && !args.length) return init(true, undefined, true)
   if (command === 'render') return film(args)
-  if (command === 'demo')
-    return init(true, parseArgs({ args, options: { sound: { type: 'string' } } }).values.sound)
+  if (command === 'demo') {
+    const { values } = parseArgs({ args, options: { sound: { type: 'string' }, film: { type: 'string' } } })
+    return init(true, values.sound, false, values.film)
+  }
   if (command === 'init' && !args.length) return init(false)
   if (command === '--help' || command === 'help') return console.log(usage)
   if (!args.length && command === 'opencode') {

@@ -1,0 +1,18 @@
+namespace app
+
+pub fn breach(ms: f32) -> f32 {
+    let u = ((ms - 500.0) / 2100.0).clamp(0.0,1.0)
+    u*u*(3.0-2.0*u)
+}
+
+@derive(Copy)
+pub struct Ash { pub x: f32, pub y: f32, pub r: f32 }
+
+pub fn ember(t: f32, i: i64) -> Ash {
+    let f = i.to_f32()
+    let v = t*0.19 + f*0.618034
+    let u = v - std.f32.floor(v)
+    let r = 0.208 + 0.72*u*u
+    let a = f*2.39996 + 3.0*u + t*0.37 + 0.18*std.f32.sin(t*2.0+f)
+    Ash { x: std.f32.cos(a)*r, y: std.f32.sin(a)*r, r: (0.6+(i%6).to_f32()*0.24)*(1.0-u) }
+}

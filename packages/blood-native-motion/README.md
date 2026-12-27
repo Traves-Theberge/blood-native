@@ -4,10 +4,10 @@ Phase turns 400 points into a ring, helix, bloom and globe. The phone and the Bl
 
 ## Try the lab
 
-Use Node 22.18 or newer, Blood 0.0.23 and the [Blood Native build tools](https://github.com/erkamyaman/blood-native#readme). In an empty directory, point PACK at the absolute path of the local npm archive.
+Use Node 22.18 or newer, Blood 0.0.23 and the [Blood Native build tools](https://github.com/erkamyaman/blood-native#readme). Run these commands in an empty directory. For a local build, set PACK to the absolute path of the npm archive instead.
 
 ```sh
-PACK=/absolute/path/blood-native-motion-0.1.0-alpha.2.tgz
+PACK=blood-native-motion@0.1.0-alpha.5
 npx --yes --package="$PACK" blood-native-motion demo
 npm install "$PACK"
 npm test
@@ -15,6 +15,19 @@ npx expo start --go --localhost --port 8097
 ```
 
 For sound, append `--sound /path/to/hit.wav` to the demo command before installing. Use a short recording you can distribute. The lab uses four Expo Audio players. The default demo is silent. Tap Play sequence or pick a shape. Drag sideways to scrub and vertically to rotate. Resume continues from that instant. Reset restores the original camera and ring. Wide layouts separate the sculpture and controls. Expo supplies window dimensions and safe areas but no live hinge bounds. Haptics require a phone.
+
+### Play the Bloodshot film on the phone
+
+Use the [export instructions](#export) to render your Phase timeline. In a fresh directory, use the same package and pass the rendered file to the generator.
+
+```sh
+npx --yes --package="$PACK" blood-native-motion demo --film /absolute/path/to/phase.mp4
+npm install "$PACK"
+npm test
+npx expo start --go
+```
+
+Choose a shape, open **Bloodshot film**, then tap **Play film**. **Live controls** returns to the shape you left. The movie is a recording of the exported timeline. A drag changes the live view only. To change the film, render again and replace `Phase.mp4`. The generator copies the file into the app, so use a clip you can distribute.
 
 ## Add to an existing app
 
@@ -56,3 +69,31 @@ npx blood-native-motion opencode
 ```
 
 Motion records the demo's before and after deep links in the same build. Capture each revision separately for a PR. Capture accepts an executable and arguments after `--` to drive a trusted local test. The comparison ends with the shorter clip and saves its Bloodshot project alongside the silent video. Keep both inputs beside it. The optional OpenCode command /motion accepts three local paths. Nothing uploads automatically.
+
+### Midnight
+
+Run `blood-native-motion midnight` in an empty directory with the motion package available. Install dependencies, then use `npx expo run:ios` for the optional Duo hinge module. Drag sideways to split the face. Release to follow the hinge again. The cover uses 23:59 and the inner display reveals midnight. These are story times.
+
+The example uses a frame from the Blood Native Awaken film. Blood Native draws the two masked halves and samples the ember path in real time. Bloodshot renders the eclipse separately with the same path and reveal curve. With Bloodshot configured, run `blood-native-motion render src/timeline.blood eclipse.mp4 --painter film.blood`.
+
+## Crossfire on iPhone Duo
+
+Run these in an empty directory with the toolchain below. The flight command creates an editable app, a local Expo module and a Bloodshot painter.
+
+```sh
+PACK=blood-native-motion@0.1.0-alpha.5
+npx --yes --package="$PACK" blood-native-motion flight
+npm install "$PACK"
+npm test
+npx expo run:ios --device "iPhone Duo"
+```
+
+Start closed, then open the Duo in landscape. Flick across the court to throw the ball. Split releases twelve more balls. Merge returns to one. Pause freezes play and Reset clears the score. Each crossing of the main ball triggers a burst.
+
+The iOS build uses UIHingeInteraction on iOS 27.1 or newer. The angle in radians drives acceleration toward the crease. Expo Go and devices without a hinge use the flat trajectory. Screen size determines where the court fits. The center line marks the midpoint of the inner display.
+
+To render a scripted throw on a development machine with Bloodshot configured, run the command below. The app and film share fly and spark in src/timeline.blood. The film uses a fixed bend and initial velocity. It does not record your gestures.
+
+```sh
+npx blood-native-motion render src/timeline.blood crossfire.mp4 --painter film.blood
+```

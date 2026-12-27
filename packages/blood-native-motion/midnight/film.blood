@@ -1,0 +1,56 @@
+namespace bloodshot.native_motion
+
+priv const INK: ui.Color = ui.Color.srgb(12u8, 11u8, 13u8, 1.0)
+priv fn disc(mut stage: bloodshot.Stage, x: f32, y: f32, r: f32, ink: ui.Color) {
+    if x < r || y < r || x + r > 960.0 || y + r > 540.0 { return }
+    let rect = ui.Rect.new(x - r, y - r, 2.0 * r, 2.0 * r)
+    stage.light(ui.engine.quad(rect, ui.Rect.zero(), ui.engine.QUAD_RECT, 0u32, r, 0.0, ink, ui.Color.clear(), 0.0, 0.0, 0.0, 1.0))
+}
+
+@derive(Copy)
+pub struct EclipseFilm { pub span: f32 }
+
+impl bloodshot.Painter for EclipseFilm {
+    fn draw(r: EclipseFilm, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let ms = (sample.t_ns.to_f64() / 1000000.0).to_f32()
+        let root = v.style(ui.Style { bg: .Some(INK) })
+        v.stack("root", ui.Box { style: root, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            let t = ms*0.001
+            let red = ui.Color.srgb(255u8,35u8,9u8,1.0)
+            let white = ui.Color.srgb(255u8,225u8,195u8,1.0)
+            let k = 0.2+0.8*breach(ms)
+            for i in 0..96 {
+                let u = i.to_f32()/96.0
+                disc(mut stage,480.0,270.0,k*(260.0-148.0*u),ui.Color.srgb(255u8,23u8,4u8,0.008+0.07*u*u*u))
+            }
+            for i in 0..670 {
+                let b = ember(t,i.to_i64())
+                disc(mut stage,480.0+k*b.x*540.0,270.0+k*b.y*540.0,b.r*k,if i%8 == 0 { white } else { red })
+            }
+            disc(mut stage,480.0,270.0,114.0*k,white)
+            disc(mut stage,480.0,270.0,111.0*k,INK)
+            for i in 0..200 {
+                let a = i.to_f32()*0.031416
+                let r = k*(115.0+3.0*std.f32.sin(19.0*a+t*4.0)+2.0*std.f32.cos(55.0*a-t*7.0))
+                disc(mut stage,480.0+r*std.f32.cos(a),270.0+r*std.f32.sin(a),1.1*k,red)
+            }
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        let seq = bloodshot.Seq.new()
+        let duration = bloodshot.ms(8000u64)
+        seq.seek(duration)
+        try {
+            bloodshot.run_cli(bloodshot.Scene<EclipseFilm> {
+                title: "Eclipse", duration_ns: duration, tl: seq.compile_timeline()?
+                spec: bloodshot.CanvasSpec { shutter_samples: bloodshot.SubSamples(4u8), ..bloodshot.CanvasSpec.hd1080p60() }
+                rig: EclipseFilm { span: 820.0 }, auto_glide: true, audio: []
+            })
+        } catch {
+            e => { std.sys.Stdio.eprintln(e.detail); 1u8 }
+        }
+    }
+}

@@ -44,6 +44,8 @@ Both targets include SQLite, app metadata, screen metrics, brightness reads, kee
 
 The [voice note example](../standalone/voice/README.md) uses AVFoundation and Android MediaRecorder and MediaPlayer for a single temporary clip. It checks permission on demand and stops audio in the background.
 
+The [locked note example](../standalone/unlock/README.md) checks local biometric availability and requests a match. It supports cancellation and background handling. Android 9 reports unavailable. The [Expo local authentication API](https://docs.expo.dev/versions/latest/sdk/local-authentication/) also exposes separate enrollment, hardware, security level and modality queries that this host does not implement.
+
 ## Beyond Tour
 
 These are **gaps** for standalone apps. The [SDK reference](https://docs.expo.dev/versions/v58.0.0/) groups APIs differently from the installed package list. This table groups related work by what an app needs. It excludes legacy aliases and third-party React Native packages.
@@ -54,7 +56,7 @@ These are **gaps** for standalone apps. The [SDK reference](https://docs.expo.de
 | Background audio, multitrack recording, media library management, editing, thumbnails | AVFoundation, PhotosUI, document picker, Core Image | Media3, MediaRecorder, system pickers, MediaStore |
 | Background location, maps, continuous motion, pedometer, hinge | Core Location, MapKit, Core Motion. No iPhone hinge input. | LocationManager, map provider, SensorManager, Jetpack WindowManager |
 | Push notifications, background tasks, widgets, app intents | UserNotifications, APNs, BackgroundTasks, WidgetKit, App Intents | NotificationManager, push provider, WorkManager, App Widgets, intents |
-| Authentication, biometrics, integrity, age range, tracking permission | AuthenticationServices, LocalAuthentication, App Attest and applicable platform APIs | Credential Manager, BiometricPrompt, Play Integrity and applicable platform APIs |
+| Account sign-in, detailed biometric capability queries, integrity, age range, tracking permission | AuthenticationServices, LocalAuthentication, App Attest and applicable platform APIs | Credential Manager, BiometricPrompt, Play Integrity and applicable platform APIs |
 | Contacts, calendar, SMS, mail, printing, browser, store review | Contacts, EventKit, MessageUI, UIKit, SafariServices, StoreKit | Providers, intents, PrintManager, Custom Tabs, Play In-App Review |
 | App metadata, cellular carrier, brightness, orientation, screen capture, keep awake | Bundle, Core Telephony and scene APIs | PackageManager, telephony and window APIs |
 | Router, additional UI controls, image effects, gradients, GL, system bars and splash customization | UIKit, Core Animation and Metal | Android Views, drawables, graphics and window APIs |

@@ -1,0 +1,91 @@
+namespace app
+
+@derive(Copy, Eq, std.Json)
+pub enum Phase { Checking, Ready, Waiting, Open, Unavailable, Away }
+
+@derive(Eq, std.Json)
+pub struct State {
+    phase: Phase = .Checking
+    reason: str = ""
+}
+
+@derive(std.Json)
+priv struct Status { available: bool, reason: str }
+
+@derive(std.Json)
+priv struct ResultBody { authenticated: bool, reason: str }
+
+@derive(Eq)
+pub enum Msg { Check, Unlock, Lock, Availability(bool, str), Answer(bool, str), Active(bool) }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .Active(active) => {
+            if !active { s.phase = .Away }
+            else if s.phase is .Away { s.phase = .Checking }
+        }
+        .Check => { if s.phase is .Unavailable { s.phase = .Checking } }
+        .Lock => { if s.phase is .Open { s.phase = .Checking } }
+        .Unlock => { if s.phase is .Ready { s.phase = .Waiting } }
+        .Availability(ok, body) => {
+            if !(s.phase is .Checking) { return }
+            s.phase = .Unavailable
+            s.reason = "unavailable"
+            if !ok { return }
+            let status = std.json.decode<Status>(body) catch { _ => return }
+            s.reason = status.reason.clone()
+            if status.available && status.reason == "ok" { s.phase = .Ready }
+        }
+        .Answer(ok, body) => {
+            if !(s.phase is .Waiting) { return }
+            s.phase = .Unavailable
+            s.reason = "failed"
+            if !ok { return }
+            let result = std.json.decode<ResultBody>(body) catch { _ => return }
+            if result.authenticated && result.reason == "ok" {
+                s.phase = .Open
+            } else if !result.authenticated {
+                s.reason = result.reason.clone()
+                if result.reason == "cancelled" || result.reason == "failed" { s.phase = .Ready }
+            }
+        }
+    }
+}
+
+priv fn detail(reason: str) -> str {
+    if reason == "notEnrolled" { return "Set up face or fingerprint recognition in device settings." }
+    if reason == "locked" { return "Biometrics are locked. Unlock your device and try again." }
+    if reason == "cancelled" { return "You cancelled the check. The note is still locked." }
+    if reason == "failed" { return "Could not verify. The note is still locked." }
+    if reason == "ok" { return "Use your device’s biometric prompt to reveal the sample note." }
+    "Biometrics are unavailable on this device."
+}
+
+const ACTION: native.Style = native.Style { background: native.rgb(0xD91438), color: native.WHITE, radius: 28.0, padding_y: 17.0, font_size: 18.0, weight: .Semibold, press_scale: 0.97 }
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    v.listen("life", "app", "state", "[]") { move r => .Active(r.ok && r.body == "active") }
+    if s.phase is .Checking {
+        v.call("check", "biometrics", "status", "[]") { move r => .Availability(r.ok, r.body.clone()) }
+    } else if s.phase is .Waiting {
+        v.call("verify", "biometrics", "authenticate", "[\"Reveal the sample note\"]") { move r => .Answer(r.ok, r.body.clone()) }
+    } else if s.phase is .Open { v.after("expire", 15000.0, .Lock) }
+    let body = native.Style { color: native.rgb(0xD8D7DB), font_size: 17.0, padding_bottom: 16.0 }
+    let title = native.Style { color: native.WHITE, font_size: 40.0, weight: .Bold }
+    v.col("screen", native.Style { flex: 1.0, background: native.rgb(0x0B0B0F), justify: .Center, padding_x: 30.0, gap: 16.0 }) { v =>
+        v.text("label", "BLOOD NATIVE   /   BIOMETRICS", native.Style { color: native.rgb(0xFF5369), font: .Mono, font_size: 12.0, letter_spacing: 1.0 })
+        if s.phase is .Open {
+            v.text("title", "Sample note", title)
+            v.text("note", "Meet at the west entrance at 7. Bring the camera.", body)
+            v.button("lock", "Lock now", .Lock, ACTION)
+        } else {
+            v.text("title", "Locked note", title)
+            if s.phase is .Ready | .Unavailable {
+                v.text("reason", detail(s.reason), body)
+                if s.phase is .Ready { v.button("unlock", "Unlock", .Unlock, ACTION) }
+                else { v.button("check", "Check again", .Check, ACTION) }
+            } else if s.phase is .Waiting { v.text("waiting", "Waiting for verification…", body) }
+            else { v.text("checking", "Checking availability…", body) }
+        }
+    }
+}

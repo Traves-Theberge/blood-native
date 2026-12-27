@@ -22,10 +22,13 @@ These are development shells. They share Tour's identifiers, storage and bundled
 
 Try the [voice note example](voice/README.md) to record and play a temporary audio clip with native APIs.
 
+Try the [locked note example](unlock/README.md) to check biometric availability and request a local match.
+
 ## Verify
 
 ```sh
 standalone/voice/test.sh
+standalone/unlock/test.sh
 standalone/ios/tests/run.sh
 standalone/android/tests/services.sh emulator-5580
 standalone/android/tests/device/run.sh emulator-5580

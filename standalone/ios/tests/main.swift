@@ -1,3 +1,4 @@
+import LocalAuthentication
 import UIKit
 import AVFoundation
 
@@ -355,3 +356,80 @@ func checkClip() {
     print("Passed injected audio permissions, recording, playback, interruption, replacement and removal")
 }
 checkClip()
+
+final class FakeBiometricSession: BiometricSession {
+    var state: BiometricResult = .ok
+    var invalidated = false
+    var done: ((BiometricResult) -> Void)?
+    func status() -> BiometricResult { state }
+    func verify(_ reason: String, _ done: @escaping (BiometricResult) -> Void) {
+        precondition(reason == "Unlock")
+        self.done = done
+    }
+    func invalidate() { invalidated = true }
+}
+
+func checkBiometrics() {
+    var sessions: [FakeBiometricSession] = []
+    var state: BiometricResult = .ok
+    modules.installBiometrics {
+        let session = FakeBiometricSession()
+        session.state = state
+        sessions.append(session)
+        return session
+    }
+    func check(_ token: Int, _ reason: String, _ key: String = "authenticated") {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.025))
+        precondition(engine.responses[token]?.count == 1)
+        let (ok, status, body) = engine.responses[token]![0]
+        let parsed = try! JSONSerialization.jsonObject(with: Data(body.utf8)) as! [String: Any]
+        precondition(ok && status == 200 && parsed[key] as? Bool == (reason == "ok") && parsed["reason"] as? String == reason)
+    }
+    func begin(_ token: Int) {
+        engine.onCall(token, "biometrics", "authenticate", ["Unlock"])
+    }
+    for (index, values) in [[], ["  \n"], [0], ["A", "B"]].enumerated() {
+        _ = request(1000 + index, "biometrics", "authenticate", values, status: 400)
+    }
+    _ = request(1004, "biometrics", "status", ["extra"], status: 400)
+    precondition(sessions.isEmpty)
+    for (i, value) in [BiometricResult.ok, .unavailable, .locked, .notEnrolled].enumerated() {
+        state = value
+        engine.onCall(1010 + i, "biometrics", "status", [])
+        check(1010 + i, value.rawValue, "available")
+        if state != .ok {
+            begin(1020 + i)
+            check(1020 + i, value.rawValue)
+        }
+        precondition(sessions.last!.done == nil)
+    }
+    state = .ok
+    begin(1030)
+    let first = sessions.last!
+    _ = request(1031, "biometrics", "authenticate", ["Unlock"], status: 409)
+    engine.onCancel(1030)
+    precondition(first.invalidated)
+    begin(1032)
+    first.done?(.ok)
+    sessions.last!.done?(.failed)
+    check(1032, "failed")
+    precondition(engine.responses[1030] == nil)
+    begin(1033)
+    let interrupted = sessions.last!
+    NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    precondition(interrupted.invalidated)
+    interrupted.done?(.ok)
+    check(1033, "cancelled")
+    _ = request(1034, "biometrics", "authenticate", ["Unlock"], status: 409)
+    NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+    begin(1035)
+    sessions.last!.done?(.ok)
+    sessions.last!.done?(.failed)
+    check(1035, "ok")
+    for (code, expected) in [(LAError.Code.biometryLockout, BiometricResult.locked), (.userCancel, .cancelled), (.biometryNotEnrolled, .notEnrolled), (.biometryNotAvailable, .unavailable), (.authenticationFailed, .failed)] {
+        let error = NSError(domain: LAError.errorDomain, code: code.rawValue)
+        precondition(BiometricResult.failure(error, fallback: .failed) == expected)
+    }
+    print("Passed injected biometric availability, denial, cancellation, late replies and success")
+}
+checkBiometrics()

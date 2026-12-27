@@ -19,6 +19,7 @@ public final class MainActivity extends Activity {
     private DeviceServices devices;
     private Pickers pickers;
     private Audio audio;
+    private Biometrics biometrics;
     private FrameLayout root;
     private int state, links, camera, heart;
     private boolean stopped;
@@ -45,6 +46,7 @@ public final class MainActivity extends Activity {
         devices = new DeviceServices(this,engine);
         pickers = new Pickers(this,engine);
         audio = new Audio(this,engine);
+        biometrics = new Biometrics(this,engine);
         renderer = new Renderer(root,engine);
         engine.onChange = renderer::render;
         engine.onCall = (token,name,method,args) -> handler.post(() -> call(token,name,method,args));
@@ -53,6 +55,7 @@ public final class MainActivity extends Activity {
             devices.cancel(token);
             pickers.cancel(token);
             audio.cancel(token);
+            biometrics.cancel(token);
             if (token == state) state = 0;
             if (token == links) links = 0;
             if (token == camera) camera = 0;
@@ -78,11 +81,13 @@ public final class MainActivity extends Activity {
         if (stopped && state != 0) engine.reply(state,true,200,"active",true);
         stopped = false;
         audio.foreground(true);
+        biometrics.foreground(true);
     }
 
     protected void onStop() {
         stopped = true;
         audio.foreground(false);
+        biometrics.foreground(false);
         if (state != 0) engine.reply(state,true,200,"background",true);
         super.onStop();
     }
@@ -94,6 +99,7 @@ public final class MainActivity extends Activity {
         devices.close();
         pickers.close();
         audio.close();
+        biometrics.close();
         engine.close();
         super.onDestroy();
     }
@@ -188,6 +194,7 @@ public final class MainActivity extends Activity {
                 case "blood-native:screen-reader.announce": root.announceForAccessibility(text); break;
                 default:
                     if (audio.call(token,name,method,args)) return;
+                    if (biometrics.call(token,name,method,args)) return;
                     if (devices.call(token,name,method,args) || pickers.call(token,name,method,args)) return;
                     if (database.call(token,name,method,args)) return;
                     if (!services.call(token,name,method,args)) engine.reply(token,false,404,"");

@@ -1,0 +1,80 @@
+namespace app
+
+const READY: str = "{\"available\":true,\"reason\":\"ok\"}"
+const OK: str = "{\"authenticated\":true,\"reason\":\"ok\"}"
+
+test "availability alone never reveals the note" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    assert t.called("biometrics", "status") == "[]"
+    t.reply("biometrics", 200, READY)
+    assert !t.has("screen/note")
+    t.tap("screen/unlock")
+    assert t.called("biometrics", "authenticate") == "[\"Reveal the sample note\"]"
+    t.reply("biometrics", 200, OK)
+    assert t.has("screen/note")
+    t.wait(15001.0)
+    assert !t.has("screen/note")
+}
+
+test "reject malformed or inconsistent replies" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    for body in ["{}", "{\"authenticated\":true,\"reason\":\"failed\"}", "true"] {
+        t.reply("biometrics", 200, READY)
+        t.tap("screen/unlock")
+        t.reply("biometrics", 200, body)
+        assert !t.has("screen/note")
+        t.tap("screen/check")
+    }
+}
+
+test "leaving the app hides the note and returning checks availability" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("biometrics", 200, READY)
+    t.tap("screen/unlock")
+    t.reply("biometrics", 200, OK)
+    assert t.has("screen/note")
+    t.reply("app", 200, "background")
+    assert !t.has("screen/note")
+    t.reply("app", 200, "active")
+    t.reply("biometrics", 200, "{\"available\":false,\"reason\":\"notEnrolled\"}")
+    assert t.has("screen/check")
+    assert !t.has("screen/unlock")
+}
+
+test "cancel allows retry, lockout requires a fresh check" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("biometrics", 200, READY)
+    t.tap("screen/unlock")
+    t.reply("biometrics", 200, "{\"authenticated\":false,\"reason\":\"cancelled\"}")
+    assert t.has("screen/unlock")
+    assert !t.has("screen/note")
+    t.tap("screen/unlock")
+    t.reply("biometrics", 200, "{\"authenticated\":false,\"reason\":\"locked\"}")
+    assert t.has("screen/check")
+    assert !t.has("screen/note")
+}
+
+test "manual lock and failed status never reopen a note" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("biometrics", 200, READY)
+    t.tap("screen/unlock")
+    t.reply("biometrics", 200, OK)
+    t.tap("screen/lock")
+    assert !t.has("screen/note")
+    t.reply("biometrics", 503, READY)
+    assert !t.has("screen/unlock")
+    assert !t.has("screen/note")
+}
+
+test "background before verification cancels the view task" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("biometrics", 200, READY)
+    t.tap("screen/unlock")
+    assert t.has("screen/waiting")
+    t.reply("app", 200, "background")
+    assert !t.has("screen/waiting")
+    t.reply("app", 200, "active")
+    t.reply("biometrics", 200, READY)
+    assert !t.has("screen/note")
+    assert t.has("screen/unlock")
+}

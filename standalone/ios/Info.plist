@@ -11,6 +11,7 @@
 <key>NSLocationWhenInUseUsageDescription</key><string>Show your current location when you choose to share it with this app.</string>
 <key>NSMotionUsageDescription</key><string>Read motion sensor samples for interactive demos.</string>
 <key>NSMicrophoneUsageDescription</key><string>Record a voice clip when you tap Record.</string>
+<key>NSFaceIDUsageDescription</key><string>Verify your identity when you choose to authenticate.</string>
 <key>NSCameraUsageDescription</key><string>Scan QR codes in the Tour camera demo.</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>bloodtour</string></array></dict></array>
 <key>UIAppFonts</key><array><string>Anton.ttf</string></array>

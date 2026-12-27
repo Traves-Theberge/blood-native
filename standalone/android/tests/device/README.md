@@ -26,3 +26,11 @@ Reminder IDs use 1 to 128 UTF-8 bytes. Delays are whole seconds between 1 and 31
 From the repository root, run `standalone/android/tests/device/run.sh --build-only` to compile and verify the test APK. Pass a booted emulator serial in place of `--build-only` to run an isolated instrumentation suite. The tests read permission status without asking for access. They check invalid requests, denied paths, sensor samples or missing hardware and cancellation. They do not test the permission dialog, actual location fixes or delivery of a reminder.
 
 Recording and playback stop when the activity goes into the background. An unfinished recording is discarded. The system can remove cached clips at any time. The tests substitute a silent recorder and player to check conflicts, permission gating, failed recording, background cleanup and playback completion. Test actual audio and microphone permissions on a phone.
+
+## Local biometrics
+
+Call `biometrics.status` with `[]` to read `available` and `reason` without showing a prompt. Call `biometrics.authenticate` with a single nonblank title such as `["Unlock"]` after a user action. Check `authenticated` in the reply. A 200 response can also describe a cancellation, a failed check or an unavailable sensor. Reasons are `ok`, `unavailable`, `notEnrolled`, `locked`, `cancelled` and `failed`. Invalid arguments return 400. A second prompt or a request while backgrounded returns 409.
+
+Android 11 and newer use [BIOMETRIC_STRONG](https://developer.android.com/reference/android/hardware/biometrics/BiometricPrompt.Builder#setAllowedAuthenticators(int)). Android 10 uses the system default biometric strength. Neither enables device credentials. Android 9 reports unavailable because it lacks the platform BiometricManager enrollment check. This is a local user-presence check. It does not bind a key or authorize a server request.
+
+The emulator checks use an injected prompt and exercise cancellation, late callbacks and backgrounding. Verify sensor matching and lockout on hardware.

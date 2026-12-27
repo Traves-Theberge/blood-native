@@ -8,7 +8,7 @@ export PATH="$JAVA_HOME/bin:$sdk/platform-tools:$PATH"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 mkdir "$out/classes"
-javac --release 11 -classpath "$platform" -d "$out/classes" ../../src/dev/bloodnative/tour/DeviceServices.java ../../src/dev/bloodnative/tour/Audio.java DeviceTests.java
+javac --release 11 -classpath "$platform" -d "$out/classes" ../../src/dev/bloodnative/tour/DeviceServices.java ../../src/dev/bloodnative/tour/Audio.java ../../src/dev/bloodnative/tour/Biometrics.java DeviceTests.java
 "$tools/d8" --min-api 28 --lib "$platform" --output "$out" "$out"/classes/dev/bloodnative/tour/*.class
 "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -o "$out/test.apk"
 (cd "$out" && zip -q test.apk classes.dex)

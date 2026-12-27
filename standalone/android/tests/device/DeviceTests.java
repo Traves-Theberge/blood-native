@@ -6,6 +6,10 @@ import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.hardware.biometrics.BiometricPrompt;
+import java.util.function.Consumer;
+import static dev.bloodnative.tour.Biometrics.Result;
 import java.util.Arrays;
 import java.io.File;
 import java.io.IOException;
@@ -54,6 +58,22 @@ public final class DeviceTests extends Instrumentation {
     }
     private final SilentHardware silent = new SilentHardware();
     private Audio audio;
+    private static final class FakePrompt implements Biometrics.Hardware {
+        Result availability = Result.OK;
+        Result result;
+        CancellationSignal signal;
+        Consumer<Result> done;
+        @Override public Result status() { return availability; }
+        @Override public void authenticate(String title, CancellationSignal signal, Consumer<Result> done) {
+            if (!title.equals("Unlock")) throw new AssertionError("Unexpected prompt title");
+            this.signal = signal;
+            this.done = done;
+            signal.setOnCancelListener(() -> done.accept(Result.CANCELLED));
+            if (result != null) done.accept(result);
+        }
+    }
+    private final FakePrompt fake = new FakePrompt();
+    private Biometrics biometrics;
     private DeviceServices services;
     private int token;
     private final Engine engine = new Engine();
@@ -66,6 +86,8 @@ public final class DeviceTests extends Instrumentation {
         try {
             runOnMainSync(() -> services = new DeviceServices(new TestContext(getTargetContext()), engine));
             runOnMainSync(() -> audio = new Audio(new TestContext(getTargetContext()), engine, silent));
+            biometrics = new Biometrics(fake, engine);
+            biometricTests();
             audioTests();
             runTests();
             result.putString("summary", "Passed " + token + " device checks");
@@ -73,6 +95,7 @@ public final class DeviceTests extends Instrumentation {
         } catch (Throwable failure) {
             result.putString("error", android.util.Log.getStackTraceString(failure));
         } finally {
+            if (biometrics != null) runOnMainSync(biometrics::close);
             if (audio != null) runOnMainSync(audio::close);
             if (services != null) runOnMainSync(services::close);
             finish(code, result);
@@ -83,6 +106,7 @@ public final class DeviceTests extends Instrumentation {
         String[] path = name.split("\\.");
         int id = ++token;
         runOnMainSync(() -> {
+            if (biometrics.call(id, path[0], path[1], new JSONArray(Arrays.asList(args)))) return;
             if (audio.call(id, path[0], path[1], new JSONArray(Arrays.asList(args)))) return;
             if (!services.call(id, path[0], path[1], new JSONArray(Arrays.asList(args)))) engine.reply(id, false, 404, "");
         });
@@ -107,6 +131,65 @@ public final class DeviceTests extends Instrumentation {
         JSONObject state = new JSONObject(expect("audio.status", 200));
         if (state.getBoolean("recording") != recording || state.getBoolean("playing") != playing ||
             state.getBoolean("hasClip") != hasClip) throw new AssertionError("Unexpected audio state " + state);
+    }
+
+    private void verifyResult(String body, String field, Result expected) throws Exception {
+        JSONObject data = new JSONObject(body);
+        if (data.getBoolean(field) != (expected == Result.OK) || !data.getString("reason").equals(expected.reason))
+            throw new AssertionError("Unexpected biometric response " + body);
+    }
+
+    private void biometricTests() throws Exception {
+        String auth = "biometrics.authenticate";
+        expect("biometrics.status", 400, "Unlock");
+        expect(auth, 400);
+        expect(auth, 400, 1);
+        expect(auth, 400, "  ");
+        expect(auth, 400, "Unlock", "Extra");
+        expect(auth, 409, "Unlock");
+        runOnMainSync(() -> biometrics.foreground(true));
+        for (Result state : Arrays.asList(Result.UNAVAILABLE, Result.NOT_ENROLLED, Result.OK)) {
+            fake.availability = state;
+            verifyResult(expect("biometrics.status", 200), "available", state);
+            if (state != Result.OK) verifyResult(expect(auth, 200, "Unlock"), "authenticated", state);
+        }
+        if (fake.signal != null) throw new AssertionError("Unwanted prompt");
+        for (Result state : Result.values()) {
+            fake.result = state;
+            verifyResult(expect(auth, 200, "Unlock"), "authenticated", state);
+        }
+        if (Biometrics.error(BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT) != Result.LOCKED ||
+            Biometrics.error(BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED) != Result.CANCELLED ||
+            Biometrics.error(BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT) != Result.FAILED ||
+            Biometrics.error(BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE) != Result.UNAVAILABLE ||
+            Biometrics.error(BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS) != Result.NOT_ENROLLED)
+            throw new AssertionError("Incorrect biometric error mapping");
+        fake.result = null;
+        JSONArray args = new JSONArray().put("Unlock");
+        int first = ++token;
+        runOnMainSync(() -> biometrics.call(first, "biometrics", "authenticate", args));
+        expect(auth, 409, "Unlock");
+        Consumer<Result> late = fake.done;
+        runOnMainSync(() -> biometrics.cancel(first));
+        if (!fake.signal.isCanceled() || !engine.replies.isEmpty()) throw new AssertionError("Cancelled prompt replied");
+        int second = ++token;
+        runOnMainSync(() -> {
+            biometrics.call(second, "biometrics", "authenticate", args);
+            late.accept(Result.OK);
+            biometrics.foreground(false);
+            fake.done.accept(Result.OK);
+        });
+        if (!Integer.valueOf(second).equals(engine.replies.poll()) || !fake.signal.isCanceled() ||
+            !engine.replies.isEmpty()) throw new AssertionError("Stale authentication reply");
+        verifyResult(engine.value, "authenticated", Result.CANCELLED);
+        int third = ++token;
+        runOnMainSync(() -> {
+            biometrics.foreground(true);
+            biometrics.call(third, "biometrics", "authenticate", args);
+            biometrics.close();
+            fake.done.accept(Result.OK);
+        });
+        if (!fake.signal.isCanceled() || !engine.replies.isEmpty()) throw new AssertionError("Closed prompt replied");
     }
 
     private void audioTests() throws Exception {

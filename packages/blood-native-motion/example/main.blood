@@ -99,7 +99,7 @@ pub fn draw(s: State, mut v: native.View<Msg>) {
     let w = v.env.width - v.env.left - v.env.right
     let h = v.env.height - v.env.top - v.env.bottom
     let wide = w > h && w * 0.5 - 46.0 >= 240.0
-    let pane = if wide { w * 0.5 - 46.0 } else { w - 40.0 }
+    let pane = if wide { (v.env.width * 0.5 - v.env.left.max(v.env.right) - 48.0).max(220.0) } else { w - 40.0 }
 
     let label = native.Style { font: .Mono, font_size: 11.0, color: MUTED, letter_spacing: 1.0 }
     let button = native.Style { font_size: 16.0, weight: .Bold, height: 48.0, radius: 24.0, color: PAPER, background: PANEL }

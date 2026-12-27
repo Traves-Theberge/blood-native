@@ -18,6 +18,7 @@ public final class MainActivity extends Activity {
     private Database database;
     private DeviceServices devices;
     private Pickers pickers;
+    private Audio audio;
     private FrameLayout root;
     private int state, links, camera, heart;
     private boolean stopped;
@@ -43,6 +44,7 @@ public final class MainActivity extends Activity {
         database = new Database(this,engine);
         devices = new DeviceServices(this,engine);
         pickers = new Pickers(this,engine);
+        audio = new Audio(this,engine);
         renderer = new Renderer(root,engine);
         engine.onChange = renderer::render;
         engine.onCall = (token,name,method,args) -> handler.post(() -> call(token,name,method,args));
@@ -50,6 +52,7 @@ public final class MainActivity extends Activity {
             services.cancel(token);
             devices.cancel(token);
             pickers.cancel(token);
+            audio.cancel(token);
             if (token == state) state = 0;
             if (token == links) links = 0;
             if (token == camera) camera = 0;
@@ -74,10 +77,12 @@ public final class MainActivity extends Activity {
         super.onStart();
         if (stopped && state != 0) engine.reply(state,true,200,"active",true);
         stopped = false;
+        audio.foreground(true);
     }
 
     protected void onStop() {
         stopped = true;
+        audio.foreground(false);
         if (state != 0) engine.reply(state,true,200,"background",true);
         super.onStop();
     }
@@ -88,6 +93,7 @@ public final class MainActivity extends Activity {
         database.close();
         devices.close();
         pickers.close();
+        audio.close();
         engine.close();
         super.onDestroy();
     }
@@ -106,6 +112,7 @@ public final class MainActivity extends Activity {
     public void onRequestPermissionsResult(int request,String[] names,int[] results) {
         super.onRequestPermissionsResult(request,names,results);
         devices.onRequestPermissionsResult(request,names,results);
+        audio.permissionResult(request,results);
         if (request == 21 && camera != 0) {
             int token = camera;
             camera = 0;
@@ -180,6 +187,7 @@ public final class MainActivity extends Activity {
                     return;
                 case "blood-native:screen-reader.announce": root.announceForAccessibility(text); break;
                 default:
+                    if (audio.call(token,name,method,args)) return;
                     if (devices.call(token,name,method,args) || pickers.call(token,name,method,args)) return;
                     if (database.call(token,name,method,args)) return;
                     if (!services.call(token,name,method,args)) engine.reply(token,false,404,"");

@@ -20,9 +20,12 @@ To try a second app, run `standalone/run ios examples/counter` or `standalone/ru
 
 These are development shells. They share Tour's identifiers, storage and bundled resources across examples on each platform. Run only trusted examples. The launcher expects a src/package.blood named app with a default State, Msg, draw and on, as in Counter. It does not generate arbitrary native projects or provision app store builds.
 
+Try the [voice note example](voice/README.md) to record and play a temporary audio clip with native APIs.
+
 ## Verify
 
 ```sh
+standalone/voice/test.sh
 standalone/ios/tests/run.sh
 standalone/android/tests/services.sh emulator-5580
 standalone/android/tests/device/run.sh emulator-5580

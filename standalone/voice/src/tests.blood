@@ -1,0 +1,67 @@
+namespace app
+
+const EMPTY: str = "{\"recording\":false,\"playing\":false,\"hasClip\":false}"
+const SAVED: str = "{\"recording\":false,\"playing\":false,\"hasClip\":true}"
+const ACTIVE: str = "{\"recording\":true,\"playing\":false,\"hasClip\":false}"
+
+test "no microphone on launch or after denial" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    assert t.called("audio", "status") == "[]"
+    t.reply("audio", 200, EMPTY)
+    t.tap("screen/record")
+    assert t.called("audio", "requestPermission") == "[]"
+    t.reply("audio", 200, "{\"granted\":false,\"canAskAgain\":false}")
+    assert t.text("screen/caption") == "Allow microphone access in Settings."
+    assert t.has("screen/record")
+}
+
+test "record, finish, play to completion and delete" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("audio", 200, EMPTY)
+    t.tap("screen/record")
+    t.reply("audio", 200, "{\"granted\":true,\"canAskAgain\":false}")
+    assert t.called("audio", "record") == "[]"
+    t.reply("audio", 200, "")
+    t.reply("audio", 200, ACTIVE)
+    t.tap("screen/finish")
+    assert t.called("audio", "finish") == "[]"
+    t.reply("audio", 200, "")
+    t.reply("audio", 200, SAVED)
+    t.tap("screen/play")
+    assert t.called("audio", "play") == "[]"
+    t.reply("audio", 200, "")
+    t.reply("audio", 200, "{\"recording\":false,\"playing\":true,\"hasClip\":true}")
+    assert t.has("screen/stop")
+    t.wait(550.0)
+    t.reply("audio", 200, SAVED)
+    t.tap("screen/clear")
+    assert t.called("audio", "clear") == "[]"
+    t.reply("audio", 200, "")
+    t.reply("audio", 200, EMPTY)
+    assert t.has("screen/record")
+}
+
+test "discard and background interruption return to an empty recorder" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("audio", 200, ACTIVE)
+    t.tap("screen/discard")
+    assert t.called("audio", "stop") == "[]"
+    t.reply("audio", 200, "")
+    t.reply("audio", 200, EMPTY)
+    assert t.has("screen/record")
+    let interrupted = native.Test.open<State, Msg>(State {}, draw, on)
+    interrupted.reply("audio", 200, ACTIVE)
+    interrupted.wait(550.0)
+    interrupted.reply("audio", 200, EMPTY)
+    assert interrupted.has("screen/record")
+}
+
+test "an unavailable player leaves the saved take intact" {
+    let t = native.Test.open<State, Msg>(State {}, draw, on)
+    t.reply("audio", 200, SAVED)
+    t.tap("screen/play")
+    t.reply("audio", 503, "")
+    t.reply("audio", 200, SAVED)
+    assert t.has("screen/play")
+    assert t.text("screen/caption") == "Audio unavailable. Try again."
+}

@@ -274,3 +274,84 @@ func checkSystem() {
     print("Passed metadata, injected screen, keep awake and speech checks")
 }
 checkSystem()
+
+final class TestClipDevice: ClipDevice {
+    var permission: AVAudioApplication.recordPermission = .undetermined
+    var prompts = 0
+    var fail = false
+    var path: URL?
+    var completed: (() -> Void)?
+    func ask(_ done: @escaping (Bool) -> Void) {
+        prompts += 1
+        permission = .denied
+        done(false)
+    }
+    func start(_ url: URL, recording: Bool, ended: @escaping () -> Void) throws {
+        path = url
+        completed = ended
+        if recording { try Data([1, 2, 3]).write(to: url) }
+        if fail { throw CocoaError(.fileWriteUnknown) }
+    }
+    func stop() { completed = nil }
+}
+
+func checkClip() {
+    let device = TestClipDevice()
+    modules.installAudio(device)
+    var token = 800
+    @discardableResult func call(_ name: String, _ status: Int = 200) -> [String: Bool] {
+        token += 1
+        let value = request(token, "audio", name, status: status)
+        if status != 200 || value.isEmpty { return [:] }
+        return try! JSONDecoder().decode([String: Bool].self, from: Data(value.utf8))
+    }
+    for (index, name) in ["record", "finish", "play", "stop", "clear", "status", "permission", "requestPermission"].enumerated() {
+        _ = request(900 + index, "audio", name, [true], status: 400)
+    }
+    precondition(call("permission") == ["granted": false, "canAskAgain": true])
+    call("record", 403)
+    precondition(device.prompts == 0)
+    precondition(call("requestPermission") == ["granted": false, "canAskAgain": false])
+    call("requestPermission")
+    precondition(device.prompts == 1)
+    call("play", 404)
+    call("finish", 409)
+    device.permission = .granted
+    precondition(call("permission") == ["granted": true, "canAskAgain": false])
+    device.fail = true
+    call("record", 503)
+    precondition(!FileManager.default.fileExists(atPath: device.path!.path))
+    device.fail = false
+    call("record")
+    let original = device.path!
+    precondition(call("status") == ["recording": true, "playing": false, "hasClip": false])
+    call("record", 409)
+    call("play", 409)
+    call("finish")
+    call("play")
+    precondition(call("status") == ["recording": false, "playing": true, "hasClip": true])
+    call("record", 409)
+    device.completed?()
+    precondition(call("status")["playing"] == false)
+    call("record")
+    let interrupted = device.path!
+    NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    precondition(!FileManager.default.fileExists(atPath: interrupted.path))
+    call("play", 409)
+    call("record", 409)
+    NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+    call("play")
+    precondition(device.path == original)
+    call("stop")
+    call("stop")
+    call("record")
+    call("finish")
+    precondition(!FileManager.default.fileExists(atPath: original.path))
+    call("play")
+    call("clear")
+    precondition(!FileManager.default.fileExists(atPath: device.path!.path))
+    precondition(call("status") == ["recording": false, "playing": false, "hasClip": false])
+    call("play", 404)
+    print("Passed injected audio permissions, recording, playback, interruption, replacement and removal")
+}
+checkClip()

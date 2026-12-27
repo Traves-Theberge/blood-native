@@ -7,6 +7,9 @@ import android.hardware.Sensor;
 import android.hardware.SensorManager;
 import android.os.Bundle;
 import java.util.Arrays;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
@@ -30,6 +33,27 @@ public final class DeviceTests extends Instrumentation {
     private static final class TestContext extends Activity {
         TestContext(Context context) { attachBaseContext(context); }
     }
+    private static final class SilentHardware extends Audio.Hardware {
+        boolean granted;
+        boolean fail;
+        Runnable completed;
+        File output;
+        byte value;
+        @Override boolean granted(Activity activity) { return granted; }
+        @Override void record(Activity activity, File draft, Runnable failed) throws IOException {
+            output = draft;
+            Files.write(draft.toPath(), new byte[]{++value});
+        }
+        @Override void finish() {
+            if (fail) throw new IllegalStateException();
+        }
+        @Override void play(File input, Runnable done) throws IOException {
+            if (Files.readAllBytes(input.toPath())[0] != 1) throw new AssertionError("Prior clip lost");
+            completed = done;
+        }
+    }
+    private final SilentHardware silent = new SilentHardware();
+    private Audio audio;
     private DeviceServices services;
     private int token;
     private final Engine engine = new Engine();
@@ -41,12 +65,15 @@ public final class DeviceTests extends Instrumentation {
         int code = Activity.RESULT_CANCELED;
         try {
             runOnMainSync(() -> services = new DeviceServices(new TestContext(getTargetContext()), engine));
+            runOnMainSync(() -> audio = new Audio(new TestContext(getTargetContext()), engine, silent));
+            audioTests();
             runTests();
             result.putString("summary", "Passed " + token + " device checks");
             code = Activity.RESULT_OK;
         } catch (Throwable failure) {
             result.putString("error", android.util.Log.getStackTraceString(failure));
         } finally {
+            if (audio != null) runOnMainSync(audio::close);
             if (services != null) runOnMainSync(services::close);
             finish(code, result);
         }
@@ -56,6 +83,7 @@ public final class DeviceTests extends Instrumentation {
         String[] path = name.split("\\.");
         int id = ++token;
         runOnMainSync(() -> {
+            if (audio.call(id, path[0], path[1], new JSONArray(Arrays.asList(args)))) return;
             if (!services.call(id, path[0], path[1], new JSONArray(Arrays.asList(args)))) engine.reply(id, false, 404, "");
         });
         Integer answer = engine.replies.poll(6, TimeUnit.SECONDS);
@@ -73,6 +101,54 @@ public final class DeviceTests extends Instrumentation {
             for (String key : keys)
                 if (!Double.isFinite(data.getDouble(key))) throw new AssertionError(name + " has an invalid " + key);
         }
+    }
+
+    private void status(boolean recording, boolean playing, boolean hasClip) throws Exception {
+        JSONObject state = new JSONObject(expect("audio.status", 200));
+        if (state.getBoolean("recording") != recording || state.getBoolean("playing") != playing ||
+            state.getBoolean("hasClip") != hasClip) throw new AssertionError("Unexpected audio state " + state);
+    }
+
+    private void audioTests() throws Exception {
+        expect("audio.clear", 200);
+        expect("audio.record", 409);
+        expect("audio.requestPermission", 409);
+        runOnMainSync(() -> audio.foreground(true));
+        for (String name : Arrays.asList("record","finish","play","stop","clear","status","permission","requestPermission"))
+            expect("audio." + name, 400, 1);
+        if (!new JSONObject(expect("audio.permission", 200)).getBoolean("canAskAgain")) throw new AssertionError();
+        expect("audio.record", 403);
+        expect("audio.play", 404);
+        expect("audio.finish", 409);
+        silent.granted = true;
+        if (!new JSONObject(expect("audio.requestPermission", 200)).getBoolean("granted")) throw new AssertionError();
+        expect("audio.record", 200);
+        status(true, false, false);
+        expect("audio.record", 409);
+        expect("audio.play", 409);
+        expect("audio.finish", 200);
+        status(false, false, true);
+        expect("audio.record", 200);
+        silent.fail = true;
+        expect("audio.finish", 503);
+        silent.fail = false;
+        status(false, false, true);
+        expect("audio.record", 200);
+        runOnMainSync(() -> audio.foreground(false));
+        if (silent.output.exists()) throw new AssertionError("Unfinished recording retained");
+        status(false, false, true);
+        runOnMainSync(() -> audio.foreground(true));
+        expect("audio.play", 200);
+        expect("audio.record", 409);
+        status(false, true, true);
+        runOnMainSync(silent.completed);
+        status(false, false, true);
+        expect("audio.play", 200);
+        expect("audio.stop", 200);
+        expect("audio.stop", 200);
+        expect("audio.clear", 200);
+        status(false, false, false);
+        expect("audio.play", 404);
     }
 
     private void runTests() throws Exception {

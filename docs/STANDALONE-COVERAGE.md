@@ -42,6 +42,8 @@ Both targets include SQLite, app metadata, screen metrics, brightness reads, kee
 
 [Android device services](../standalone/android/tests/device/README.md) and [iOS device services](../standalone/ios/tests/device/README.md) include foreground location, sensor samples and local reminders. [System pickers](../standalone/tests/pickers/README.md) handle existing images and documents. Actual permission prompts, selection, motion, location and notification delivery need device checks.
 
+The [voice note example](../standalone/voice/README.md) uses AVFoundation and Android MediaRecorder and MediaPlayer for a single temporary clip. It checks permission on demand and stops audio in the background.
+
 ## Beyond Tour
 
 These are **gaps** for standalone apps. The [SDK reference](https://docs.expo.dev/versions/v58.0.0/) groups APIs differently from the installed package list. This table groups related work by what an app needs. It excludes legacy aliases and third-party React Native packages.
@@ -49,7 +51,7 @@ These are **gaps** for standalone apps. The [SDK reference](https://docs.expo.de
 | Capability to add | iOS starting point | Android starting point |
 | --- | --- | --- |
 | Advanced SQLite APIs and crypto | SQLite transactions and CryptoKit | SQLite transactions and platform crypto |
-| Audio recording, media library management, editing, thumbnails | AVFoundation, PhotosUI, document picker, Core Image | Media3, MediaRecorder, system pickers, MediaStore |
+| Background audio, multitrack recording, media library management, editing, thumbnails | AVFoundation, PhotosUI, document picker, Core Image | Media3, MediaRecorder, system pickers, MediaStore |
 | Background location, maps, continuous motion, pedometer, hinge | Core Location, MapKit, Core Motion. No iPhone hinge input. | LocationManager, map provider, SensorManager, Jetpack WindowManager |
 | Push notifications, background tasks, widgets, app intents | UserNotifications, APNs, BackgroundTasks, WidgetKit, App Intents | NotificationManager, push provider, WorkManager, App Widgets, intents |
 | Authentication, biometrics, integrity, age range, tracking permission | AuthenticationServices, LocalAuthentication, App Attest and applicable platform APIs | Credential Manager, BiometricPrompt, Play Integrity and applicable platform APIs |

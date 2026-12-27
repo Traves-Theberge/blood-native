@@ -1,0 +1,84 @@
+namespace app
+
+@derive(Eq, std.Json)
+pub struct State {
+    pending: str = "status"
+    recording: bool = false
+    playing: bool = false
+    clip: bool = false
+    error: str = ""
+}
+
+@derive(std.Json)
+priv struct Status { recording: bool, playing: bool, hasClip: bool }
+
+@derive(std.Json)
+priv struct Permission { granted: bool, canAskAgain: bool }
+
+@derive(Eq)
+pub enum Msg { Run(str), Reply(u32, str) }
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match msg {
+        .Run(method) => {
+            if s.pending == "" {
+                s.error = ""
+                s.pending = method.clone()
+            }
+        }
+        .Reply(code, body) => {
+            let method = s.pending.clone()
+            s.pending = ""
+            if code != 200 {
+                s.error = if code == 403 { "Microphone access is off. Check Settings." } else { "Audio unavailable. Try again." }
+                if method != "status" { s.pending = "status" }
+                return
+            }
+            if method == "status" {
+                let info = std.json.decode<Status>(body) catch { _ => {
+                    s.error = "Could not read audio status."
+                    return
+                } }
+                s.recording = info.recording
+                s.playing = info.playing
+                s.clip = info.hasClip
+            } else if method == "requestPermission" {
+                let p = std.json.decode<Permission>(body) catch { _ => {
+                    s.error = "Could not check microphone access."
+                    return
+                } }
+                if p.granted { s.pending = "record" }
+                else { s.error = if p.canAskAgain { "Microphone access was denied." } else { "Allow microphone access in Settings." } }
+            } else { s.pending = "status" }
+        }
+    }
+}
+
+const PRIMARY: native.Style = native.Style { background: native.rgb(0xE92240), color: native.WHITE, radius: 28.0, padding_y: 17.0, font_size: 18.0, weight: .Semibold, press_scale: 0.97 }
+const OTHER: native.Style = native.Style { background: native.rgb(0x222228), color: native.WHITE, radius: 28.0, padding_y: 17.0, font_size: 17.0, weight: .Semibold }
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    if s.pending != "" {
+        v.call("voice", "audio", s.pending, "[]") { move r => .Reply(r.status, r.body.clone()) }
+    } else if (s.playing || s.recording) && s.error == "" {
+        v.after("refresh", 500.0, .Run("status"))
+    }
+    let title = if s.recording { "Recording" } else if s.playing { "Playing" } else if s.clip { "Voice note" } else { "New note" }
+    let caption = if s.error != "" { s.error.clone() } else if s.recording { "Finish to keep this take on your device." } else if s.clip { "One temporary clip, stored on this device." } else { "Tap Record to use your microphone." }
+    v.col("screen", native.Style { flex: 1.0, background: native.rgb(0x0B0B0F), justify: .Center, padding_x: 32.0, gap: 16.0 }) { v =>
+        v.text("label", "BLOOD NATIVE   /   AUDIO", native.Style { color: native.rgb(0xFF5369), font: .Mono, font_size: 12.0, letter_spacing: 1.0 })
+        v.text("title", title, native.Style { color: native.WHITE, font_size: 44.0, weight: .Bold })
+        v.text("caption", caption, native.Style { color: native.rgb(0xCCCACF), font_size: 16.0, padding_bottom: 20.0 })
+        if s.recording {
+            v.button("finish", "Finish", .Run("finish"), PRIMARY)
+            v.button("discard", "Discard take", .Run("stop"), OTHER)
+        } else if s.playing {
+            v.button("stop", "Stop", .Run("stop"), PRIMARY)
+        } else if s.clip {
+            v.button("play", "Play", .Run("play"), PRIMARY)
+            v.button("clear", "Delete clip", .Run("clear"), OTHER)
+        } else {
+            v.button("record", "Record", .Run("requestPermission"), PRIMARY)
+        }
+    }
+}

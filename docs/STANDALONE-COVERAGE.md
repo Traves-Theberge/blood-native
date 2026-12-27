@@ -1,0 +1,82 @@
+# Which Expo features does standalone Tour cover?
+
+The standalone target builds the [Tour app](../examples/tour/src) for an Apple silicon iPhone simulator. Blood runs the app and sends operations to a Swift host. UIKit draws the views and Yoga lays them out. The host recognizes a few module names such as `ExpoCamera` so the same Blood code can run in both apps. It does not load arbitrary Expo packages.
+
+**For Android, keep using the Expo target.** There is no standalone Android host in this tree. Every Android entry below is a possible implementation. The first Android test should send a tap from an Android View through JNI to `bn_step` and show the resulting text change.
+
+## Tour dependencies
+
+The baseline is [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/). The installed Expo Tour workspace used for comparison resolved `expo@58.1.5` and `react-native@0.88.2`. The versions below also match the [lockfile](../package-lock.json). Compare [Tour's dependencies](../examples/tour/package.json) and [services](../examples/tour/index.js) with [Modules.swift](../standalone/ios/Modules.swift) and [Renderer.swift](../standalone/ios/Renderer.swift). “Wired” means an implementation exists for the listed operation only. The last column gives a check to run.
+
+| Expo target | Standalone iOS | Android candidate | Check |
+| --- | --- | --- | --- |
+| `expo-camera` 58.0.15 | Wired via [AVFoundation](https://developer.apple.com/documentation/avfoundation/capture-setup) for permission, preview, lens choice and QR scanning. No photo or movie capture API. | [CameraX](https://developer.android.com/media/camera/camerax) and a QR decoder | On a phone, deny access, open Settings, allow, switch lenses and scan once. Leave and confirm capture stops. |
+| `expo-haptics` 58.0.8 | Wired via [UIKit](https://developer.apple.com/documentation/uikit/uifeedbackgenerator) selection, impact and notification generators | [View haptic feedback](https://developer.android.com/develop/ui/views/haptics/haptics-apis) | Feel each effect on hardware. A simulator reply only verifies dispatch. |
+| `expo-video` 58.0.14 | Wired via AVPlayer for first frame, play, pause and loop | [Media3](https://developer.android.com/media/media3) | Check the intro handoff, leave the video page and reopen it. |
+| `expo-asset` 58.0.21 and `expo-font` 58.0.12 | Bundled clips and Anton via [Info.plist](../standalone/ios/Info.plist). No runtime asset installer. | Resources and bundled fonts | Start offline and check both the title and the film. |
+| `@expo/ui` 58.2.1 | Tour uses its Blood fallback controls. The host returns false for the Expo UI availability check. | Android Views | Choose a blood type and reset the form. |
+| `expo-file-system` 58.0.18 | [Native storage](../standalone/ios/Storage.swift) uses UserDefaults and sandboxed text files. The [Expo host](../packages/blood-native/src/services.ts) has its own storage format. | App files and preferences | Write, restart, read and remove. Test a rejected path. |
+| Screens 4.31.0 and safe area context 5.11.1 | UIKit host handles Tour navigation and insets | WindowInsets and Android back handling | Open a sheet, dismiss it and rotate. |
+| React Native SVG 15.16.0 and WebView 14.0.1 | [Tour SVG subset](../standalone/ios/VectorView.swift) and a [native liquid effect](../standalone/ios/LiquidView.swift). No browser or general SVG engine. | Canvas or a GPU surface | Enable Reduce Motion for the logo. Drag across Liquid. |
+| Other Tour services | Wired for links, foreground/background events, timer subscriptions, text sharing, alerts, clipboard copy/read and screen reader announcements | Intents, lifecycle callbacks, system dialogs and accessibility APIs | Cancel a subscription, reopen by URL and dismiss sharing. |
+
+## Additional bindings
+
+[Storage.swift](../standalone/ios/Storage.swift) registers `storage.set/get/load/remove`, `secure.set/get/remove`, `files.write/read/remove/list` and `clipboard.copy/read`. Use `secure` for Keychain values and `files` for plain text under a single filename. Test deletion and a missing key before relying on either. Android would need its own encrypted storage using the Android Keystore.
+
+[Services.swift](../standalone/ios/Services.swift) adds these calls when [the app starts](../standalone/ios/App.swift).
+
+| Calls | Standalone iOS | Android candidate | Check |
+| --- | --- | --- | --- |
+| `http.fetch`, `network.state` | URLSession text requests and one NWPathMonitor result | HTTP client and ConnectivityManager | Check 2xx, 404, invalid URL, cancellation and offline state. |
+| `device.info`, `battery.state`, `locale.current`, `accessibility.state` | System, power, locale and accessibility snapshots | Build, BatteryManager, resources and AccessibilityManager | Change language or Reduce Motion, then call again. Handle unavailable battery data. |
+| `sensors.acceleration` | One Core Motion sample with a timeout | SensorManager | Test missing hardware, cancellation and a sample on a real phone. |
+
+To add a method, use `Modules.register` for a single reply or `registerCancellable` for work with a stop function. Pair the name and argument list with the Blood call and cover its reply in [the module tests](../standalone/ios/tests/main.swift).
+
+## Beyond Tour
+
+These are **gaps** for standalone apps. The [SDK reference](https://docs.expo.dev/versions/v58.0.0/) groups APIs differently from the installed package list. This table groups related work by what an app needs. It excludes legacy aliases and third-party React Native packages.
+
+| Capability to add | iOS starting point | Android starting point |
+| --- | --- | --- |
+| SQLite and crypto APIs | SQLite and CryptoKit | SQLite and platform crypto |
+| Audio recording, images, media library, pickers, editing, thumbnails, speech | AVFoundation, PhotosUI, document picker, Core Image | Media3, MediaRecorder, system pickers, MediaStore, TextToSpeech |
+| Location, maps, continuous motion, pedometer, hinge | Core Location, MapKit, Core Motion. No iPhone hinge input. | LocationManager, map provider, SensorManager, Jetpack WindowManager |
+| Notifications, background tasks, widgets, app intents | UserNotifications, APNs, BackgroundTasks, WidgetKit, App Intents | NotificationManager, push provider, WorkManager, App Widgets, intents |
+| Authentication, biometrics, integrity, age range, tracking permission | AuthenticationServices, LocalAuthentication, App Attest and applicable platform APIs | Credential Manager, BiometricPrompt, Play Integrity and applicable platform APIs |
+| Contacts, calendar, SMS, mail, printing, browser, store review | Contacts, EventKit, MessageUI, UIKit, SafariServices, StoreKit | Providers, intents, PrintManager, Custom Tabs, Play In-App Review |
+| App metadata, cellular carrier, brightness, orientation, screen capture, keep awake | Bundle, Core Telephony and scene APIs | PackageManager, telephony and window APIs |
+| Router, additional UI controls, image effects, gradients, GL, system bars and splash customization | UIKit, Core Animation and Metal | Android Views, drawables, graphics and window APIs |
+
+Test success, unavailable hardware, denied permission where relevant, cancellation and returning to the screen. Keep application decisions in Blood. Unsupported calls with a reply token currently return 404.
+
+## Development and release services
+
+[Expo development builds](https://docs.expo.dev/develop/development-builds/introduction/) and [Expo Services](https://docs.expo.dev/eas/) cover more than the runtime. An iOS binding alone does not replace them.
+
+| Workflow | Standalone status and next check |
+| --- | --- |
+| Expo Go, Dev Client, Dev Menu, Metro and CLI | Local rebuild and install with [run.sh](../standalone/ios/run.sh). No QR client or state-preserving reload. Change a label and rebuild. |
+| Build properties, native project generation, Workflows, Build and Simulators | Local simulator script only. Add CI on macOS, then signed device builds. Android needs a Gradle project and emulator tests. |
+| Submit and Metadata | No store upload workflow here. Validate a signed archive before adding distribution. |
+| Updates, manifests and fingerprints | Rebuild the binary when Blood changes. [Expo Update](https://docs.expo.dev/eas-update/how-it-works/) swaps compatible update assets. This host links the compiled Blood library into the executable. |
+| Hosting, Server, Observe and Insights | No standalone deployment or production telemetry integration. Decide which services the app needs separately. |
+
+## Recheck
+
+From the repository root, with the Expo workspace installed, check which packages Tour actually resolves.
+
+```sh
+(cd examples/tour && node -e 'for (const name of Object.keys(require("./package.json").dependencies)) console.log(name, require(name + "/package.json").version)')
+```
+
+With Blood 0.0.23, Xcode and a booted Apple silicon iPhone simulator, run the standalone app and the module checks separately.
+
+```sh
+bash standalone/ios/run.sh booted
+bash standalone/ios/tests/modules.sh booted
+bash standalone/ios/tests/render/run.sh booted
+```
+
+The [renderer checks](../standalone/ios/tests/render/main.swift) use simulated input across the 15 demo pages and need the libraries built by `run.sh`. The [module checks](../standalone/ios/tests/main.swift) use a test engine and exercise callbacks. Camera permission fixtures and a missing simulator camera cannot verify live capture or QR recognition.

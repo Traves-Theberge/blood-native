@@ -1,0 +1,562 @@
+import UIKit
+
+private typealias Props = [String: Any]
+
+private extension Dictionary where Key == String, Value == Any {
+    func number(_ key: String, _ fallback: CGFloat = 0) -> CGFloat {
+        (self[key] as? NSNumber).map { CGFloat($0.doubleValue) } ?? fallback
+    }
+
+    func flag(_ key: String, _ fallback: Bool = false) -> Bool { self[key] as? Bool ?? fallback }
+    func string(_ key: String) -> String { self[key] as? String ?? "" }
+
+    func tint(_ key: String) -> UIColor? {
+        guard let color = self[key] as? UInt32 else { return nil }
+        func part(_ shift: Int) -> CGFloat { CGFloat(color >> shift & 255) / 255 }
+        return UIColor(red: part(16), green: part(8), blue: part(0), alpha: part(24))
+    }
+
+    var font: UIFont {
+        let size = number("fontSize", 14)
+        let weight: UIFont.Weight = ["300": .light, "500": .medium, "600": .semibold, "700": .bold, "800": .heavy, "900": .black][string("fontWeight")] ?? .regular
+        let name = string("fontFamily")
+        if name == "ui-monospace" { return .monospacedSystemFont(ofSize: size, weight: weight) }
+        if !name.isEmpty, let font = UIFont(name: name, size: size) { return font }
+        return .systemFont(ofSize: size, weight: weight)
+    }
+
+    var alignment: NSTextAlignment {
+        ["center": .center, "right": .right, "justify": .justified][string("textAlign")] ?? .natural
+    }
+}
+
+private final class Words: UILabel {
+    var leading: CGFloat = 0
+    var padding = UIEdgeInsets.zero
+
+    override func drawText(in rect: CGRect) {
+        super.drawText(in: rect.inset(by: padding))
+    }
+
+    func measured(_ width: Float) -> YGSize {
+        let bound = width.isFinite ? CGFloat(width) : CGFloat.greatestFiniteMagnitude
+        let size = sizeThatFits(CGSize(width: bound, height: .greatestFiniteMagnitude))
+        let lines = max(1, (size.height / font.lineHeight).rounded())
+        let height = leading > 0 ? leading * lines : size.height
+        return YGSize(width: Float(ceil(size.width)), height: Float(ceil(height)))
+    }
+}
+
+private final class Field: UITextField {
+    var count = 0
+    var limit = 0
+    var inset: CGFloat = 0
+    override func textRect(forBounds bounds: CGRect) -> CGRect { bounds.insetBy(dx: inset, dy: 0) }
+    override func editingRect(forBounds bounds: CGRect) -> CGRect { textRect(forBounds: bounds) }
+}
+
+private func layoutStyle(_ y: YGNodeRef, _ p: Props) {
+    let alignment: [String: YGAlign] = ["flex-start": .flexStart, "center": .center, "flex-end": .flexEnd, "stretch": .stretch, "baseline": .baseline]
+    if let align = alignment[p.string("alignItems")] { YGNodeStyleSetAlignItems(y, align) }
+    if let align = alignment[p.string("alignSelf")] { YGNodeStyleSetAlignSelf(y, align) }
+    let justify: [String: YGJustify] = ["center": .center, "flex-end": .flexEnd, "space-around": .spaceAround, "space-between": .spaceBetween, "space-evenly": .spaceEvenly]
+    if let value = justify[p.string("justifyContent")] { YGNodeStyleSetJustifyContent(y, value) }
+    if p.string("display") == "none" { YGNodeStyleSetDisplay(y, .none) }
+    if p.string("flexWrap") == "wrap" { YGNodeStyleSetFlexWrap(y, .wrap) }
+    if p.string("position") == "absolute" { YGNodeStyleSetPositionType(y, .absolute) }
+    if p.string("overflow") == "scroll" { YGNodeStyleSetOverflow(y, .scroll) }
+    let directions: [String: YGFlexDirection] = ["row": .row, "row-reverse": .rowReverse, "column-reverse": .columnReverse]
+    if let dir = directions[p.string("flexDirection")] { YGNodeStyleSetFlexDirection(y, dir) }
+    let edges: [String: YGEdge] = ["": .all, "Horizontal": .horizontal, "Vertical": .vertical, "Top": .top, "Left": .left, "Bottom": .bottom, "Right": .right]
+    let sides: [String: YGEdge] = ["top": .top, "left": .left, "bottom": .bottom, "right": .right]
+    for (key, value) in p {
+        let percent = (value as? String)?.last == "%"
+        guard let n = percent ? Float(p.string(key).dropLast()) : (value as? NSNumber)?.floatValue else { continue }
+        switch key {
+        case "flex": YGNodeStyleSetFlex(y, n)
+        case "flexGrow": YGNodeStyleSetFlexGrow(y, n)
+        case "flexShrink": YGNodeStyleSetFlexShrink(y, n)
+        case "flexBasis": YGNodeStyleSetFlexBasis(y, n)
+        case "width": (percent ? YGNodeStyleSetWidthPercent : YGNodeStyleSetWidth)(y, n)
+        case "height": (percent ? YGNodeStyleSetHeightPercent : YGNodeStyleSetHeight)(y, n)
+        case "minWidth": (percent ? YGNodeStyleSetMinWidthPercent : YGNodeStyleSetMinWidth)(y, n)
+        case "minHeight": (percent ? YGNodeStyleSetMinHeightPercent : YGNodeStyleSetMinHeight)(y, n)
+        case "maxWidth": (percent ? YGNodeStyleSetMaxWidthPercent : YGNodeStyleSetMaxWidth)(y, n)
+        case "maxHeight": (percent ? YGNodeStyleSetMaxHeightPercent : YGNodeStyleSetMaxHeight)(y, n)
+        case "gap": YGNodeStyleSetGap(y, .all, n)
+        case "rowGap": YGNodeStyleSetGap(y, .row, n)
+        case "columnGap": YGNodeStyleSetGap(y, .column, n)
+        case "aspectRatio": YGNodeStyleSetAspectRatio(y, n)
+        default:
+            if let edge = sides[key] {
+                (percent ? YGNodeStyleSetPositionPercent : YGNodeStyleSetPosition)(y, edge, n)
+            } else if key.hasPrefix("padding"), let edge = edges[String(key.dropFirst(7))] {
+                (percent ? YGNodeStyleSetPaddingPercent : YGNodeStyleSetPadding)(y, edge, n)
+            } else if key.hasPrefix("margin"), let edge = edges[String(key.dropFirst(6))] {
+                (percent ? YGNodeStyleSetMarginPercent : YGNodeStyleSetMargin)(y, edge, n)
+            } else if key.hasPrefix("border"), key.hasSuffix("Width"), let edge = edges[String(key.dropFirst(6).dropLast(5))] {
+                YGNodeStyleSetBorder(y, edge, n)
+            }
+        }
+    }
+}
+
+private final class TouchObserver: UIGestureRecognizer {
+    weak var host: Renderer?
+    private var finger: UITouch?
+    private var slot: Int?
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard finger == nil, let first = touches.first else { return }
+        finger = first
+        var target = first.view
+        while let current = target {
+            if let id = host?.owners[ObjectIdentifier(current)] {
+                slot = id
+                host?.touch("topTouchStart", id, first.location(in: view))
+                return
+            }
+            target = current.superview
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let slot, let finger { host?.touch("topTouchMove", slot, finger.location(in: view)) }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let slot, let finger, touches.contains(finger) {
+            self.slot = nil
+            host?.touch("topTouchEnd", slot, finger.location(in: view))
+        }
+        state = .failed
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let slot { host?.touch("topTouchCancel", slot, .zero) }
+        state = .failed
+    }
+
+    override func reset() {
+        finger = nil
+        slot = nil
+        super.reset()
+    }
+}
+
+private final class Surface: UIView {
+    var back: UIButton?
+    var bar: UITabBar?
+    var gradient: CAGradientLayer?
+
+    func style(_ p: Props) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        if let shadow = p["boxShadow"] as? Props {
+            layer.shadowColor = shadow.tint("color")?.cgColor
+            layer.shadowOpacity = 1
+            layer.shadowOffset = CGSize(width: 0, height: shadow.number("offsetY"))
+            layer.shadowRadius = shadow.number("blurRadius") / 2
+        } else {
+            layer.shadowOpacity = 0
+        }
+        guard let gradient else { return }
+        gradient.frame = bounds
+        let radius = layer.cornerRadius
+        let w = bounds.width, h = bounds.height
+        let limit = min(w, h) / 2
+        let radii = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map {
+            max(0, min(limit, p.number("border" + $0 + "Radius", radius)))
+        }
+        guard radii.contains(where: { $0 != radii[0] }) else {
+            gradient.mask = nil
+            gradient.cornerRadius = radii[0]
+            return
+        }
+        backgroundColor = .clear
+        gradient.cornerRadius = 0
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: 0, y: radii[0]))
+        let corners = [CGPoint.zero, CGPoint(x: w, y: 0), CGPoint(x: w, y: h), CGPoint(x: 0, y: h)]
+        for i in corners.indices {
+            path.addArc(tangent1End: corners[i], tangent2End: corners[(i + 1) % 4], radius: radii[i])
+        }
+        path.closeSubpath()
+        let shape = gradient.mask as? CAShapeLayer ?? CAShapeLayer()
+        shape.frame = bounds
+        shape.path = path
+        gradient.mask = shape
+    }
+}
+
+final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITabBarDelegate {
+    private let root: UIView
+    private let engine: Engine
+    private var views: [Int: UIView] = [:]
+    private var live: [Int: Node] = [:]
+    private var layouts: [Int: CGRect] = [:]
+    private var provenance = 0
+    private var rendering = false
+    fileprivate var owners: [ObjectIdentifier: Int] = [:]
+
+    init(root: UIView, engine: Engine) {
+        self.root = root
+        self.engine = engine
+        super.init()
+        let observer = TouchObserver(target: nil, action: nil)
+        observer.host = self
+        observer.cancelsTouchesInView = false
+        observer.delaysTouchesEnded = false
+        root.addGestureRecognizer(observer)
+        engine.onMeasure = { [weak self] id in
+            guard let self, let view = self.views[id] else { return nil }
+            return view.convert(view.bounds, to: self.root)
+        }
+        engine.onCommand = { [weak self] id, name, args in self?.command(id, name, args) }
+    }
+
+    fileprivate func touch(_ event: String, _ id: Int, _ at: CGPoint) {
+        let point: Props = ["identifier": 1, "pageX": at.x, "pageY": at.y]
+        let touching = event == "topTouchStart" || event == "topTouchMove"
+        engine.step(event, id, ["changedTouches": [point], "touches": touching ? [point] : []])
+    }
+
+    func tap(_ title: String) -> Bool {
+        guard let pair = views.first(where: { ($0.value as? UILabel)?.text == title }) else { return false }
+        let point = pair.value.convert(CGPoint(x: pair.value.bounds.midX, y: pair.value.bounds.midY), to: root)
+        touch("topTouchStart", pair.key, point)
+        touch("topTouchEnd", pair.key, point)
+        return true
+    }
+
+    private func command(_ id: Int, _ name: String, _ args: [Any]) {
+        guard let view = views[id] else { return }
+        switch name {
+        case "focus": view.becomeFirstResponder()
+        case "blur": view.resignFirstResponder()
+        case "setTextAndSelection":
+            if args.count > 1, let text = args[1] as? String { (view as? Field)?.text = text }
+        case "setValue", "setNativeValue":
+            (view as? UISwitch)?.isOn = args.first as? Bool ?? false
+        case "scrollTo":
+            guard let scroll = view as? UIScrollView, args.count >= 3 else { return }
+            let x = (args[0] as? NSNumber)?.doubleValue ?? 0
+            let y = (args[1] as? NSNumber)?.doubleValue ?? 0
+            scroll.setContentOffset(CGPoint(x: x, y: y), animated: args[2] as? Bool ?? false)
+        case "scrollToEnd":
+            guard let scroll = view as? UIScrollView else { return }
+            scroll.setContentOffset(CGPoint(x: max(0, scroll.contentSize.width - scroll.bounds.width), y: max(0, scroll.contentSize.height - scroll.bounds.height)), animated: args.first as? Bool ?? false)
+        case "flashScrollIndicators": (view as? UIScrollView)?.flashScrollIndicators()
+        default: (view as? FilmView)?.call(name, args)
+        }
+    }
+
+    private func create(_ node: Node) -> UIView {
+        switch node.kind {
+        case "Paragraph": return Words()
+        case "ScrollView":
+            let scroll = UIScrollView()
+            scroll.contentInsetAdjustmentBehavior = .never
+            scroll.delegate = self
+            return scroll
+        case "Switch":
+            let control = UISwitch()
+            control.addAction(UIAction { [weak self, weak control] _ in
+                if let control { self?.switched(control) }
+            }, for: .valueChanged)
+            return control
+        case "TextInput":
+            let field = Field()
+            field.delegate = self
+            field.text = node.props.string("text")
+            field.addAction(UIAction { [weak self, weak field] _ in
+                if let field { self?.edited(field) }
+            }, for: .editingChanged)
+            return field
+        case "ActivityIndicatorView": return UIActivityIndicatorView(style: .medium)
+        case "ExpoCamera": return CameraView(frame: .zero)
+        case "ExpoVideo": return FilmView(frame: .zero)
+        case "RNCWebView": return LiquidView(frame: .zero)
+        case "RNSVGSvgView": return VectorView(frame: .zero)
+        default: return Surface()
+        }
+    }
+
+    private func contents(_ node: Node) -> String {
+        node.kind == "RawText" ? node.props.string("text") : node.children.map(contents).joined()
+    }
+
+    private func update(_ view: UIView, _ node: Node, _ y: YGNodeRef) {
+        let p = node.props
+        view.accessibilityIdentifier = p["testID"] as? String ?? "bn-\(node.id)"
+        view.accessibilityLabel = p["accessibilityLabel"] as? String
+        view.accessibilityHint = p["accessibilityHint"] as? String
+        view.isHidden = p.string("display") == "none"
+        view.backgroundColor = p.tint("backgroundColor") ?? .clear
+        view.alpha = p.number("opacity", 1)
+        view.layer.zPosition = p.number("zIndex")
+        view.layer.cornerRadius = p.number("borderRadius")
+        view.layer.borderWidth = p.number("borderWidth")
+        view.layer.borderColor = p.tint("borderColor")?.cgColor
+        view.clipsToBounds = p.string("overflow") == "hidden" || view is UIScrollView
+        view.isUserInteractionEnabled = p.string("pointerEvents") != "none"
+        if let surface = view as? Surface {
+            if let spec = p["experimental_backgroundImage"] as? Props {
+                let g = surface.gradient ?? CAGradientLayer()
+                if g.superlayer == nil { surface.layer.insertSublayer(g, at: 0) }
+                surface.gradient = g
+                g.colors = [spec.tint("from"), spec.tint("to")].compactMap { $0?.cgColor }
+                let a = spec.number("angle") * .pi / 180
+                g.startPoint = CGPoint(x: 0.5 - sin(a) / 2, y: 0.5 + cos(a) / 2)
+                g.endPoint = CGPoint(x: 1 - g.startPoint.x, y: 1 - g.startPoint.y)
+                g.cornerRadius = view.layer.cornerRadius
+            } else {
+                surface.gradient?.removeFromSuperlayer()
+                surface.gradient = nil
+            }
+        }
+        let send: (String, Props) -> Void = { [weak engine, id = node.id] in engine?.step($0, id, $1) }
+        switch view {
+        case let label as Words:
+            label.clipsToBounds = true
+            label.font = p.font
+            label.textColor = p.tint("color") ?? .label
+            label.numberOfLines = Int(p.number("numberOfLines"))
+            label.textAlignment = p.alignment
+            label.leading = p.number("lineHeight")
+            label.attributedText = NSAttributedString(string: contents(node), attributes: [.kern: p.number("letterSpacing")])
+            YGNodeSetContext(y, Unmanaged.passUnretained(label).toOpaque())
+            YGNodeSetMeasureFunc(y) { node, width, _, _, _ in
+                let text = Unmanaged<Words>.fromOpaque(YGNodeGetContext(node)!).takeUnretainedValue()
+                return text.measured(width)
+            }
+        case let scroll as UIScrollView:
+            scroll.showsHorizontalScrollIndicator = p.flag("showsHorizontalScrollIndicator", true)
+            scroll.showsVerticalScrollIndicator = p.flag("showsVerticalScrollIndicator", true)
+            scroll.isScrollEnabled = p.flag("scrollEnabled", true)
+            scroll.bounces = p.flag("bounces", true)
+            scroll.alwaysBounceVertical = p.flag("alwaysBounceVertical")
+            scroll.alwaysBounceHorizontal = p.flag("alwaysBounceHorizontal")
+            scroll.isPagingEnabled = p.flag("pagingEnabled")
+            scroll.keyboardDismissMode = p.string("keyboardDismissMode") == "interactive" ? .interactive : .none
+        case let field as Field:
+            field.font = p.font
+            field.inset = p.number("paddingHorizontal", p.number("padding"))
+            field.textColor = p.tint("color") ?? .label
+            field.tintColor = p.tint("selectionColor")
+            field.textAlignment = p.alignment
+            field.limit = Int(p.number("maxLength"))
+            field.autocorrectionType = p.flag("autoCorrect", true) ? .yes : .no
+            field.placeholder = p["placeholder"] as? String
+            field.returnKeyType = .done
+            field.autocapitalizationType = p.string("autoCapitalize") == "words" ? .words : .sentences
+            field.isSecureTextEntry = p.flag("secureTextEntry")
+            field.isEnabled = p.flag("editable", true)
+        case let control as UISwitch:
+            let size = control.intrinsicContentSize
+            YGNodeStyleSetWidth(y, Float(size.width))
+            YGNodeStyleSetHeight(y, Float(size.height))
+            control.onTintColor = p.tint("onTintColor")
+            control.isOn = p.flag("value")
+            control.isEnabled = !p.flag("disabled")
+        case let spinner as UIActivityIndicatorView:
+            spinner.color = p.tint("color")
+            p.flag("animating", true) ? spinner.startAnimating() : spinner.stopAnimating()
+        case let video as FilmView: video.configure(props: p, send: send)
+        case let camera as CameraView: camera.configure(props: p, send: send)
+        case let vector as VectorView: vector.configure(node)
+        default: break
+        }
+    }
+
+    private var boxes: [Int: YGNodeRef] = [:]
+
+    private func build(_ node: Node, in parent: UIView) -> YGNodeRef {
+        let id = node.id
+        let view = views[id] ?? create(node)
+        views[id] = view
+        owners[ObjectIdentifier(view)] = id
+        live[id] = node
+        if view.superview !== parent { parent.addSubview(view) }
+        let y = YGNodeNew()!
+        boxes[id] = y
+        layoutStyle(y, node.props)
+        update(view, node, y)
+        if view is Words || view is VectorView { return y }
+        if node.kind == "RNSScreen" {
+            let header = node.children.first { $0.kind == "RNSScreenStackHeaderConfig" }
+            let sheet = node.props.string("stackPresentation") == "formSheet"
+            if sheet {
+                let detents = node.props["sheetAllowedDetents"] as? [NSNumber]
+                YGNodeStyleSetPositionPercent(y, .top, 100 * (1 - (detents?.first?.floatValue ?? 1)))
+                view.layer.cornerRadius = 26
+                view.clipsToBounds = true
+            }
+            if sheet || header?.props.flag("hidden", true) == false {
+                let top = sheet ? 0 : root.safeAreaInsets.top
+                YGNodeStyleSetPadding(y, .top, Float(top + 44))
+                addBack(view as! Surface, node, top, sheet, header?.props.tint("color"))
+            }
+        }
+        let selected = (node.props["navStateRequest"] as? Props)?.string("selectedScreenKey")
+        var index = 0
+        for child in node.children {
+            if child.kind == "RNSScreenStackHeaderConfig" { continue }
+            if child.kind == "RNSTabsScreenIOS" && child.props.string("screenKey") != selected { continue }
+            let item = build(child, in: view)
+            YGNodeInsertChild(y, item, index)
+            index += 1
+            if child.kind == "RNSTabsScreenIOS" {
+                YGNodeStyleSetPosition(item, .bottom, Float(60 + root.safeAreaInsets.bottom))
+            }
+            if !(view is UIScrollView), let part = views[child.id] {
+                view.bringSubviewToFront(part)
+            }
+        }
+        if let surface = view as? Surface, node.kind == "RNSTabsHostIOS" {
+            addTabs(surface, node, selected)
+        }
+        return y
+    }
+
+    private func addBack(_ surface: Surface, _ node: Node, _ top: CGFloat, _ sheet: Bool, _ color: UIColor?) {
+        if surface.back == nil {
+            let button = UIButton(type: .system, primaryAction: UIAction { [weak engine, id = node.id] _ in
+                engine?.step("topDismissed", id, ["dismissCount": 1])
+            })
+            button.accessibilityLabel = sheet ? "Close" : "Back"
+            button.setImage(UIImage(systemName: sheet ? "xmark" : "chevron.backward"), for: .normal)
+            button.tintColor = color ?? .systemRed
+            surface.addSubview(button)
+            surface.back = button
+            let swipe = sheet ? UISwipeGestureRecognizer(target: self, action: #selector(back)) : UIScreenEdgePanGestureRecognizer(target: self, action: #selector(back))
+            (swipe as? UISwipeGestureRecognizer)?.direction = .down
+            (swipe as? UIScreenEdgePanGestureRecognizer)?.edges = .left
+            surface.addGestureRecognizer(swipe)
+        }
+        surface.back?.frame = CGRect(x: 6, y: top, width: 48, height: 44)
+    }
+
+    @objc private func back(_ swipe: UIGestureRecognizer) {
+        guard swipe.state == .ended, let surface = swipe.view as? Surface else { return }
+        if let pan = swipe as? UIPanGestureRecognizer, pan.translation(in: surface).x < 50 { return }
+        surface.back?.sendActions(for: .primaryActionTriggered)
+    }
+
+    private func addTabs(_ surface: Surface, _ node: Node, _ selected: String?) {
+        let bar = surface.bar ?? UITabBar()
+        bar.delegate = self
+        bar.tintColor = node.props.tint("tabBarTintColor")
+        bar.items = node.children.enumerated().map { index, child in
+            let p = child.props
+            let item = UITabBarItem(title: p.string("title"), image: UIImage(systemName: p.string("iconResourceName")), tag: index)
+            item.badgeValue = p["badgeValue"] as? String
+            return item
+        }
+        if let i = node.children.firstIndex(where: { $0.props.string("screenKey") == selected }) {
+            bar.selectedItem = bar.items?[i]
+        }
+        surface.bar = bar
+        surface.addSubview(bar)
+    }
+
+    func tabBar(_ bar: UITabBar, didSelect item: UITabBarItem) {
+        guard let view = bar.superview, let id = owners[ObjectIdentifier(view)], let node = live[id] else { return }
+        provenance += 1
+        let selected = node.children[item.tag].props.string("screenKey")
+        engine.step("topTabSelected", id, ["selectedScreenKey": selected, "provenance": provenance, "actionOrigin": "user"])
+    }
+
+    private func place(_ node: Node) {
+        let id = node.id
+        guard let y = boxes[id], let view = views[id] else { return }
+        let rect = CGRect(x: CGFloat(YGNodeLayoutGetLeft(y)), y: CGFloat(YGNodeLayoutGetTop(y)),
+                          width: CGFloat(YGNodeLayoutGetWidth(y)), height: CGFloat(YGNodeLayoutGetHeight(y)))
+        if let label = view as? Words {
+            label.padding = UIEdgeInsets(top: CGFloat(YGNodeLayoutGetPadding(y, .top)), left: CGFloat(YGNodeLayoutGetPadding(y, .left)),
+                                         bottom: CGFloat(YGNodeLayoutGetPadding(y, .bottom)), right: CGFloat(YGNodeLayoutGetPadding(y, .right)))
+        }
+        view.bounds.size = rect.size
+        view.center = CGPoint(x: rect.midX, y: rect.midY)
+        view.transform = node.props["transform"] as? CGAffineTransform ?? .identity
+        if let surface = view as? Surface {
+            if surface.gradient != nil || node.props["boxShadow"] != nil || surface.layer.shadowOpacity > 0 { surface.style(node.props) }
+            let h = 49 + root.safeAreaInsets.bottom
+            surface.bar?.frame = CGRect(x: 0, y: rect.height - h, width: rect.width, height: h)
+        }
+        if node.props.flag("onLayout"), layouts[id] != rect {
+            layouts[id] = rect
+            DispatchQueue.main.async { [weak self, weak node] in
+                guard let self, let node, self.live[id] === node, self.layouts[id] == rect else { return }
+                self.engine.step("topLayout", id, ["layout": ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]])
+            }
+        }
+        for child in node.children { place(child) }
+        if let scroll = view as? UIScrollView, let content = node.children.last, let child = views[content.id] {
+            scroll.contentSize = CGSize(width: child.frame.maxX, height: child.frame.maxY)
+        }
+    }
+
+    func render() {
+        rendering = true
+        let old = live
+        live.removeAll(keepingCapacity: true)
+        owners.removeAll(keepingCapacity: true)
+        func discard(_ id: Int) {
+            views.removeValue(forKey: id)?.removeFromSuperview()
+            layouts[id] = nil
+        }
+        func check(_ node: Node) {
+            if let prior = old[node.id], prior !== node { discard(node.id) }
+            node.children.forEach(check)
+        }
+        for node in engine.roots {
+            check(node)
+            let tree = build(node, in: root)
+            YGNodeCalculateLayout(tree, Float(root.bounds.width), Float(root.bounds.height), .LTR)
+            place(node)
+            YGNodeFreeRecursive(tree)
+            boxes.removeAll(keepingCapacity: true)
+        }
+        for id in old.keys where live[id] == nil { discard(id) }
+        rendering = false
+    }
+
+    private func send(_ event: String, _ view: UIView, _ props: Props = [:]) {
+        guard !rendering, let id = owners[ObjectIdentifier(view)] else { return }
+        engine.step(event, id, props)
+    }
+
+    private func switched(_ view: UISwitch) { send("topChange", view, ["value": view.isOn]) }
+
+    private func edited(_ field: Field) {
+        field.count += 1
+        send("topChange", field, ["text": field.text ?? "", "eventCount": field.count])
+    }
+
+    func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange, replacementString text: String) -> Bool {
+        guard let field = field as? Field, field.limit > 0 else { return true }
+        let current = field.text ?? ""
+        guard let range = Range(range, in: current) else { return false }
+        return current.replacingCharacters(in: range, with: text).count <= field.limit
+    }
+
+    func textFieldShouldReturn(_ field: UITextField) -> Bool {
+        send("topSubmitEditing", field)
+        field.resignFirstResponder()
+        return true
+    }
+
+    func textFieldDidBeginEditing(_ field: UITextField) { send("topFocus", field) }
+    func textFieldDidEndEditing(_ field: UITextField) { send("topBlur", field) }
+    func scrollViewWillBeginDragging(_ view: UIScrollView) { send("topScrollBeginDrag", view) }
+
+    func scrollViewDidScroll(_ scroll: UIScrollView) {
+        send("topScroll", scroll, [
+            "contentOffset": ["x": scroll.contentOffset.x, "y": scroll.contentOffset.y],
+            "layoutMeasurement": ["width": scroll.bounds.width, "height": scroll.bounds.height],
+            "contentSize": ["width": scroll.contentSize.width, "height": scroll.contentSize.height]
+        ])
+    }
+}

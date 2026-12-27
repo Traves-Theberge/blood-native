@@ -1,0 +1,16 @@
+namespace bn_host
+
+@export("bn_wave")
+pub fn wave(mut field: [f32], x: f32, pull: f32) {
+    let count = field.len / 2
+    if count < 3 { return }
+    for i in 0..count {
+        let l = if i == 0 { 1 } else { i - 1 }
+        let r = if i + 1 == count { count - 2 } else { i + 1 }
+        let gap = i.to_f32() - x
+        let ripple = (field[l] + field[r] - 2.0 * field[i]) * 0.42
+        let force = if x < 0.0 { 0.0 } else { (pull - field[i]) * 0.08 / (1.0 + gap * gap * 0.08) }
+        field[count + i] = (field[count + i] + ripple + force - field[i] * 0.006) * 0.975
+    }
+    for i in 0..count { field[i] += field[i + count] }
+}

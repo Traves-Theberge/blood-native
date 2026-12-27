@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.bloodnative.tour.standalone</string>
+<key>CFBundleName</key><string>Blood Tour</string>
+<key>CFBundleExecutable</key><string>Tour</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>MinimumOSVersion</key><string>17.4</string>
+<key>NSMotionUsageDescription</key><string>Read acceleration for interactive motion demos.</string>
+<key>NSCameraUsageDescription</key><string>Scan QR codes in the Tour camera demo.</string>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>bloodtour</string></array></dict></array>
+<key>UIAppFonts</key><array><string>Anton.ttf</string></array>
+<key>UILaunchScreen</key><dict/>
+<key>UIUserInterfaceStyle</key><string>Dark</string>
+<key>UIApplicationSceneManifest</key><dict>
+<key>UIApplicationSupportsMultipleScenes</key><false/>
+<key>UISceneConfigurations</key><dict>
+<key>UIWindowSceneSessionRoleApplication</key><array><dict>
+<key>UISceneConfigurationName</key><string>Tour</string>
+<key>UISceneDelegateClassName</key><string>Tour.Scene</string>
+</dict></array></dict></dict>
+</dict></plist>

@@ -1,0 +1,193 @@
+import UIKit
+import AVFoundation
+
+final class Engine {
+    var onCall: (Int, String, String, Any) -> Void = { _, _, _, _ in }
+    var onCancel: (Int) -> Void = { _ in }
+    var responses: [Int: [(Bool, Int, String)]] = [:]
+
+    func reply(_ token: Int, _ ok: Bool, _ status: Int, _ body: String, _ more: Bool = false) {
+        responses[token, default: []].append((ok, status, body))
+    }
+}
+
+var state: AVAuthorizationStatus = .notDetermined
+var prompts = 0
+let access = CameraAccess(available: { true }, status: { state }, request: { callback in
+    prompts += 1
+    state = .denied
+    callback(false)
+})
+func checkAccess(_ request: Bool, granted: Bool, ask: Bool) {
+    var body: [String: Bool]?
+    access.check(requesting: request) { ok, status, text in
+        precondition(ok && status == 200)
+        body = try? JSONDecoder().decode([String: Bool].self, from: Data(text.utf8))
+    }
+    precondition(body == ["granted": granted, "canAskAgain": ask])
+}
+checkAccess(false, granted: false, ask: true)
+precondition(prompts == 0)
+checkAccess(true, granted: false, ask: false)
+checkAccess(true, granted: false, ask: false)
+state = .restricted
+checkAccess(true, granted: false, ask: false)
+state = .authorized
+checkAccess(false, granted: true, ask: false)
+precondition(prompts == 1)
+
+let engine = Engine()
+let root = UIView()
+let modules = Modules(engine: engine, root: root)
+engine.onCall(1, "ExpoCamera", "getCameraPermissionsAsync", [])
+engine.onCall(2, "ExpoCamera", "requestCameraPermissionsAsync", [])
+engine.onCall(3, "unknown", "missing", [])
+engine.onCall(4, "fonts", "load", [])
+engine.onCancel(4)
+engine.onCall(5, "heart", "beat", [])
+engine.onCall(6, "linking", "url", [true])
+modules.open(URL(string: "tour://camera")!)
+engine.onCancel(6)
+modules.open(URL(string: "tour://haptics")!)
+engine.onCall(7, "app", "state", [])
+NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+engine.onCancel(7)
+NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+let feedback = ["select", "light", "medium", "heavy", "success", "warning", "error"]
+for (index, name) in feedback.enumerated() {
+    engine.onCall(index + 10, "haptics", "play", [name])
+}
+let end = Date(timeIntervalSinceNow: 3)
+while engine.responses[5] == nil && Date() < end {
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.03))
+}
+engine.onCancel(5)
+RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.9))
+for token in [1, 2] {
+    precondition(engine.responses[token]?.first?.0 == false)
+    precondition(engine.responses[token]?.first?.1 == 503)
+}
+precondition(engine.responses[3]?.first?.1 == 404)
+precondition(engine.responses[4] == nil)
+precondition(engine.responses[5]?.map { $0.2 } == ["1"])
+precondition(engine.responses[6]?.map { $0.2 } == ["tour://camera"])
+precondition(engine.responses[7]?.map { $0.2 } == ["background", "active"])
+for index in feedback.indices {
+    precondition(engine.responses[index + 10]?.first?.0 == true)
+}
+print("Passed simulator checks for camera unavailability, haptic dispatch, links, lifecycle, subscriptions and cancellation.")
+
+func checkStorage() throws {
+    let namespace = "blood.tests." + UUID().uuidString
+    let directory = FileManager.default.temporaryDirectory.appending(component: namespace)
+    let defaults = UserDefaults(suiteName: namespace)!
+    let board = UIPasteboard.withUniqueName()
+    defer {
+        try? FileManager.default.removeItem(at: directory)
+        defaults.removePersistentDomain(forName: namespace)
+        UIPasteboard.remove(withName: board.name)
+    }
+    let engine = Engine()
+    let storage = NativeStorage(directory: directory, defaults: defaults, service: namespace, clipboard: { board })
+    let modules = Modules(engine: engine, root: root, storage: storage)
+    defer { withExtendedLifetime(modules) {} }
+    var token = 0
+    func expect(_ module: String, _ method: String, _ args: [Any], _ body: String = "", _ status: Int = 200) {
+        token += 1
+        engine.onCall(token, module, method, args)
+        let end = Date(timeIntervalSinceNow: 3)
+        while engine.responses[token] == nil && Date() < end {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        guard let (ok, code, value) = engine.responses[token]?.first else { fatalError("No response from \(module).\(method)") }
+        precondition(ok == (status == 200) && code == status && value == body, "\(module).\(method) gave \(code), expected \(status)")
+        precondition(engine.responses[token]?.count == 1)
+    }
+    modules.register("test", "echo") { _, reply in
+        reply(true, 200, "first")
+        reply(true, 200, "duplicate")
+    }
+    var cancellations = 0
+    modules.registerCancellable("test", "cancel") { _, reply in
+        reply(true, 200, "")
+        return { cancellations += 1 }
+    }
+    engine.onCall(99, "test", "cancel", [])
+    engine.onCancel(99)
+    engine.onCancel(99)
+    expect("test", "echo", [], "first")
+    precondition(engine.responses[99] == nil && cancellations == 1)
+    expect("test", "cancel", [])
+    engine.onCancel(token)
+    precondition(cancellations == 1)
+    for name in ["storage", "secure"] {
+        expect(name, "set", ["sample"], "", 400)
+        expect(name, "get", ["sample"], "", 404)
+        expect(name, "set", ["sample", ""])
+        expect(name, "get", ["sample"], "")
+        expect(name, "set", ["sample", "🩸"])
+        expect(name, "get", ["sample"], "🩸")
+        if name == "storage" { expect(name, "load", ["sample"], "🩸") }
+        expect(name, "remove", ["sample"])
+        expect(name, "get", ["sample"], "", 404)
+    }
+    expect("files", "write", ["tour.txt", "Hello 🩸"])
+    expect("files", "read", ["tour.txt"], "Hello 🩸")
+    expect("files", "list", [], #"["tour.txt"]"#)
+    for path in ["../escape", "/absolute", "folder/file", ".hidden", "abc\0def", ""] {
+        expect("files", "write", [path, "x"], "", 400)
+    }
+    let link = directory.appending(component: "link")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: directory.appending(component: "tour.txt"))
+    expect("files", "read", ["link"], "", 400)
+    expect("files", "write", ["link", "x"], "", 400)
+    expect("files", "remove", ["link"], "", 400)
+    expect("files", "read", ["tour.txt"], "Hello 🩸")
+    expect("files", "remove", ["tour.txt"])
+    expect("files", "read", ["tour.txt"], "", 404)
+    expect("files", "list", [], "[]")
+    expect("clipboard", "copy", ["private board"])
+    expect("clipboard", "read", [], "private board")
+    print("Passed registry, Keychain, preferences, sandbox files and private pasteboard checks.")
+}
+try checkStorage()
+
+final class Fixture: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        precondition(request.httpMethod == "POST")
+        precondition(request.value(forHTTPHeaderField: "X-Test") == "tour")
+        let response = HTTPURLResponse(url: request.url!, statusCode: 422, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("check input".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+let config = URLSessionConfiguration.ephemeral
+config.protocolClasses = [Fixture.self]
+modules.installServices(session: URLSession(configuration: config))
+engine.onCall(501, "http", "fetch", ["file:///tmp/file"])
+engine.onCall(502, "http", "fetch", ["https://example.invalid", ["method":"POST", "headers":["X-Test":"tour"], "body":"demo"]])
+engine.onCall(503, "sensors", "acceleration", [])
+engine.onCall(504, "network", "state", [])
+engine.onCall(505, "locale", "current", [])
+engine.onCall(506, "device", "info", [])
+engine.onCall(507, "accessibility", "state", [])
+engine.onCall(508, "battery", "state", [])
+let deadline = Date().addingTimeInterval(4)
+while (501...508).contains(where: { engine.responses[$0] == nil }) && Date() < deadline {
+    RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+}
+precondition(engine.responses[501]?.first?.1 == 0)
+precondition(engine.responses[502]?.first?.1 == 422 && engine.responses[502]?.first?.2 == "check input")
+for id in [503,508] { precondition([200,503].contains(engine.responses[id]?.first?.1 ?? -1)) }
+for id in 504...507 {
+    let reply = engine.responses[id]!.first!
+    precondition(reply.0 && reply.1 == 200)
+    precondition((try? JSONSerialization.jsonObject(with: Data(reply.2.utf8))) is [String: Any])
+}
+print("Passed HTTP, sensors, network, locale, device, accessibility and battery checks")

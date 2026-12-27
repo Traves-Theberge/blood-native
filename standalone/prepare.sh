@@ -5,7 +5,7 @@ work="${1:?Supply the target workspace path}"
 src="${BLOOD_APP:-examples/tour}/src"
 test -f "$src/package.blood" || { echo "Missing $src/package.blood" >&2; exit 1; }
 case "$work" in
-  "$PWD/.build/android/project"|"$PWD/.build/standalone/project") ;;
+  "$PWD/.build/android/project"|"$PWD/.build/standalone/project"|"$PWD/.build/standalone/device/project") ;;
   *) echo "Expected a standalone build directory" >&2; exit 1 ;;
 esac
 yoga="$PWD/.build/standalone/yoga"

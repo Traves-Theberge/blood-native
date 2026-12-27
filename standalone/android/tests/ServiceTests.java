@@ -168,5 +168,27 @@ public final class ServiceTests extends Instrumentation {
         equal(note.getJSONObject(2).getString("base64"), "AAH/");
         for (String sql : new String[]{"BEGIN", "ATTACH 'other' AS other", "SELECT ?","SELECT 1; SELECT 2"})
             expect("sqlite.execute", 400, sql, new JSONArray());
+        JSONArray update = new JSONArray().put("UPDATE notes SET value = ?").put(new JSONArray().put("batch"));
+        JSONArray read = new JSONArray().put("SELECT value, '?;''--' FROM notes").put(new JSONArray());
+        JSONArray results = new JSONArray(expect("sqlite.batch", 200, new JSONArray().put(update).put(read)));
+        equal(results.getJSONObject(0).getString("changes"), "1");
+        equal(results.getJSONObject(1).getString("changes"), "0");
+        JSONArray row = results.getJSONObject(1).getJSONArray("rows").getJSONArray(0);
+        equal(row.getString(0), "batch");
+        equal(row.getString(1), "?;'--");
+        JSONArray change = new JSONArray().put("UPDATE notes SET value = ?").put(new JSONArray().put("changed"));
+        expect("sqlite.batch", 409, new JSONArray().put(change).put(new JSONArray().put(insert).put(values)));
+        expect("sqlite.batch", 400, new JSONArray());
+        for (String bad : new String[]{"COMMIT", "SAVEPOINT nested", "SELECT ?1", "SELECT 1; SELECT 2",
+                "SELECT 1 -- comment", "SELECT * FROM absent", "SELECT ?"})
+            expect("sqlite.batch", 400, new JSONArray().put(change).put(new JSONArray().put(bad).put(new JSONArray())));
+        expect("sqlite.batch", 400, new JSONArray().put(change).put(new JSONArray().put("SELECT 1")));
+        String query = "SELECT value FROM notes";
+        equal(new JSONObject(expect("sqlite.execute", 200, query, new JSONArray())).getString("rows"), "[[\"batch\"]]");
+        expect("sqlite.execute", 200, "CREATE TABLE child(ref INTEGER REFERENCES notes(id) DEFERRABLE INITIALLY DEFERRED)", new JSONArray());
+        JSONArray badRef = new JSONArray().put("INSERT INTO child VALUES (-1)").put(new JSONArray());
+        expect("sqlite.batch", 409, new JSONArray().put(change).put(badRef));
+        equal(new JSONObject(expect("sqlite.execute", 200, query, new JSONArray())).getString("rows"), "[[\"batch\"]]");
+        equal(new JSONObject(expect("sqlite.execute", 200, "SELECT * FROM child", new JSONArray())).getString("rows"), "[]");
     }
 }

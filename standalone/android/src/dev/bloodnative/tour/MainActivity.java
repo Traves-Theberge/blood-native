@@ -19,6 +19,8 @@ public final class MainActivity extends Activity {
     private DeviceServices devices;
     private Pickers pickers;
     private Audio audio;
+    private ImageOps imageOps;
+    private Compose compose;
     private Biometrics biometrics;
     private FrameLayout root;
     private int state, links, camera, heart;
@@ -46,6 +48,8 @@ public final class MainActivity extends Activity {
         devices = new DeviceServices(this,engine);
         pickers = new Pickers(this,engine);
         audio = new Audio(this,engine);
+        imageOps = new ImageOps(this,engine);
+        compose = new Compose(this,engine);
         biometrics = new Biometrics(this,engine);
         renderer = new Renderer(root,engine);
         engine.onChange = renderer::render;
@@ -55,6 +59,7 @@ public final class MainActivity extends Activity {
             devices.cancel(token);
             pickers.cancel(token);
             audio.cancel(token);
+            imageOps.cancel(token);
             biometrics.cancel(token);
             if (token == state) state = 0;
             if (token == links) links = 0;
@@ -99,6 +104,7 @@ public final class MainActivity extends Activity {
         devices.close();
         pickers.close();
         audio.close();
+        imageOps.close();
         biometrics.close();
         engine.close();
         super.onDestroy();
@@ -193,6 +199,8 @@ public final class MainActivity extends Activity {
                     return;
                 case "blood-native:screen-reader.announce": root.announceForAccessibility(text); break;
                 default:
+                    if (compose.call(token,name,method,args)) return;
+                    if (imageOps.call(token,name,method,args)) return;
                     if (audio.call(token,name,method,args)) return;
                     if (biometrics.call(token,name,method,args)) return;
                     if (devices.call(token,name,method,args) || pickers.call(token,name,method,args)) return;

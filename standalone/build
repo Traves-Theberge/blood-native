@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export BLOOD_BUILD_ONLY=1
+case "${1:-}" in
+  ios) export PLASMA_IOS_PLATFORM=iphoneos; platform=ios ;;
+  ios-sim) export PLASMA_IOS_PLATFORM=iphonesimulator; platform=ios ;;
+  android) platform=android ;;
+  *) echo 'Usage: standalone/build ios|ios-sim|android [app-directory]' >&2; exit 2 ;;
+esac
+export BLOOD_APP="$(cd "${2:-examples/tour}" && pwd)"
+exec "standalone/$platform/run.sh"

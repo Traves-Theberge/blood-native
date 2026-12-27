@@ -242,6 +242,32 @@ func checkDatabase() throws {
     execute("BEGIN", status: 400)
     precondition(execute("DELETE FROM entries")["changes"] as? Int == 1)
     precondition((execute("SELECT * FROM entries")["rows"] as? [[Any]])?.isEmpty == true)
+    @discardableResult
+    func batch(_ commands: [[Any]], status: Int = 200) -> [[String: Any]] {
+        token += 1
+        let body = request(token, "sqlite", "batch", [commands], status: status)
+        if status != 200 { return [] }
+        return try! JSONSerialization.jsonObject(with: Data(body.utf8)) as! [[String: Any]]
+    }
+    let insert: [Any] = ["INSERT INTO entries (name) VALUES (?)", ["batch"]]
+    let read: [Any] = ["SELECT name, '?;''--' FROM entries", []]
+    let saved = batch([insert, read])
+    precondition(saved.count == 2 && saved[0]["changes"] as? Int == 1 && saved[1]["changes"] as? Int == 0)
+    precondition(saved[1]["rows"] as? [[String]] == [["batch", "?;'--"]])
+    let update: [Any] = ["UPDATE entries SET name = ?", ["changed"]]
+    batch([update, ["INSERT INTO entries(name) VALUES (?)", ["changed"]]], status: 409)
+    batch([], status: 400)
+    for bad in ["COMMIT", "SAVEPOINT nested", "SELECT ?1", "SELECT 1; SELECT 2", "SELECT 1 -- comment", "SELECT * FROM absent"] {
+        batch([update, [bad, []]], status: 400)
+    }
+    batch([update, ["SELECT ?", []]], status: 400)
+    batch([update, ["SELECT 1"]], status: 400)
+    precondition(execute("SELECT name FROM entries")["rows"] as? [[String]] == [["batch"]])
+    execute("CREATE TABLE child(ref INTEGER REFERENCES entries(id) DEFERRABLE INITIALLY DEFERRED)")
+    batch([update, ["INSERT INTO child VALUES (-1)", []]], status: 409)
+    precondition(execute("SELECT name FROM entries")["rows"] as? [[String]] == [["batch"]])
+    precondition((execute("SELECT * FROM child")["rows"] as? [[Any]])?.isEmpty == true)
+    print("Passed atomic batch commit, read-after-write, validation, rollback and deferred constraint checks")
     print("Passed SQLite persistence, bound arguments, typed rows, invalid input and deletion")
 }
 try checkDatabase()

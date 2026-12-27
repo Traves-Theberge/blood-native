@@ -1,4 +1,4 @@
-# Blood Native Tour on an iPhone simulator
+# Blood Native Plasma on iOS
 
 This experimental target uses the same [Tour sources](../../examples/tour/src) and [Blood runtime](../../blood/native) as Expo. It builds an arm64 simulator app with Blood 0.0.23, Xcode and Git. The first build downloads Yoga 3.2.1 and checks its commit. Node, npm, Expo, Metro and React Native are absent from this build path.
 

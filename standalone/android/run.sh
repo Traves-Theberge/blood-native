@@ -43,6 +43,7 @@ if [ ! -f "$key" ]; then
 fi
 "$tools/apksigner" sign --ks "$key" --ks-pass pass:android --out "$out/Tour.apk" "$out/aligned.apk"
 "$tools/apksigner" verify "$out/Tour.apk"
+if [ "${BLOOD_BUILD_ONLY:-0}" = 1 ]; then echo "$out/Tour.apk"; exit 0; fi
 export ANDROID_SERIAL="${1:-${ANDROID_SERIAL:-emulator-5580}}"
 adb install --no-incremental -r "$out/Tour.apk"
 adb shell am start -W -S -n dev.bloodnative.tour/.MainActivity

@@ -30,23 +30,20 @@ final class Database implements AutoCloseable {
     }
 
     boolean call(int token, String module, String method, JSONArray args) {
-        if (!"sqlite".equals(module) || !"execute".equals(method)) return false;
+        boolean batch = "batch".equals(method);
+        if (!"sqlite".equals(module) || (!batch && !"execute".equals(method))) return false;
         worker.execute(() -> {
             try {
-                if (args.length() != 2 || !(args.opt(0) instanceof String) || args.optJSONArray(1) == null)
+                if (batch && (args.length() != 1 || args.optJSONArray(0) == null || args.getJSONArray(0).length() == 0))
                     throw new IllegalArgumentException();
-                String source = args.getString(0);
-                if (source.indexOf(0) >= 0) throw new IllegalArgumentException();
-                String sql = source.trim();
-                Object[] values = arguments(args.getJSONArray(1));
-                String verb = validate(sql, values.length);
                 File parent = file.getParentFile();
                 if (parent == null || Files.isSymbolicLink(file.toPath()) ||
                     !new File(parent.getCanonicalFile(), file.getName()).equals(file.getCanonicalFile()))
                     throw new IOException();
                 try (SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(file, null)) {
                     db.setForeignKeyConstraintsEnabled(true);
-                    engine.reply(token, true, 200, execute(db, sql, values, verb).toString());
+                    String result = batch ? transaction(db, args.getJSONArray(0)) : execute(db, args).toString();
+                    engine.reply(token, true, 200, result);
                 }
             } catch (SQLiteConstraintException e) {
                 engine.reply(token, false, 409, "Constraint failed");
@@ -135,7 +132,29 @@ final class Database implements AutoCloseable {
         }
     }
 
-    private static JSONObject execute(SQLiteDatabase db, String sql, Object[] values, String verb) throws JSONException {
+    private static String transaction(SQLiteDatabase db, JSONArray commands) throws JSONException {
+        JSONArray results = new JSONArray();
+        db.beginTransactionNonExclusive();
+        try {
+            for (int i = 0; i < commands.length(); i++)
+                results.put(execute(db, commands.getJSONArray(i)));
+            String body = results.toString();
+            if (body == null) throw new IllegalArgumentException();
+            db.setTransactionSuccessful();
+            return body;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private static JSONObject execute(SQLiteDatabase db, JSONArray args) throws JSONException {
+        if (args.length() != 2 || !(args.opt(0) instanceof String) || args.optJSONArray(1) == null)
+            throw new IllegalArgumentException();
+        String source = args.getString(0);
+        if (source.indexOf(0) >= 0) throw new IllegalArgumentException();
+        String sql = source.trim();
+        Object[] values = arguments(args.getJSONArray(1));
+        String verb = validate(sql, values.length);
         JSONArray columns = new JSONArray();
         JSONArray rows = new JSONArray();
         int changes = 0;

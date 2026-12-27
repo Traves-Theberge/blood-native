@@ -7,7 +7,7 @@
   </picture>
 </h1>
 
-<p align="center"><b>Write iOS and Android apps in Blood. Real native views, run with Expo.</b></p>
+<p align="center"><b>Write iOS and Android apps in Blood. Run with Expo or try Blood Native Plasma.</b></p>
 
 <p align="center">
 <a href="https://www.npmjs.com/package/blood-native"><img src="assets/badges/npm.svg" alt="Version on npm"></a>
@@ -20,7 +20,9 @@
 
 [Blood](https://blood-lang.org) is a new compiled language by [Anomaly](https://github.com/anomalyco/blood). That is the whole point of this project: you write a phone app in their language. The screens, the logic, the motion and the tests are all Blood.
 
-Blood Native draws your program straight onto React Native's Fabric renderer, so your screen is made of real iOS and Android views and React is never in the render path. You create, run, hot reload and build the app with Expo.
+The default Expo workflow uses React Native’s Fabric renderer to draw native views. Expo handles app creation, hot reload and builds.
+
+**[Blood Native Plasma](standalone/README.md)** is the experimental native build and runtime included in this repository. Run the same Tour app on an iPhone simulator or Android emulator without Expo or JavaScript. Blood drives UIKit and Android Views through native hosts. [See which device APIs work](docs/STANDALONE-COVERAGE.md).
 
 [Coralogix’s ng-native](https://github.com/coralogix/ng-native) showed how Angular could render native views through React Native’s Fabric renderer. That example inspired Blood Native’s approach to rendering.
 

@@ -40,6 +40,8 @@ final class TourController: UIViewController {
         view.backgroundColor = .black
         modules.installServices()
         modules.installAudio()
+        modules.installCompose(root: view)
+        modules.installImageOps()
         modules.installBiometrics()
         modules.installDeviceServices()
         modules.installPickers(root: view)

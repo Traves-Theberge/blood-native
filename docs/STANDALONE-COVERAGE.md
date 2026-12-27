@@ -1,6 +1,6 @@
-# Which Expo features does standalone Tour cover?
+# Blood Native Plasma and Expo feature coverage
 
-The standalone target builds the [Tour app](../examples/tour/src) for an Apple silicon iPhone simulator. Blood runs the app and sends operations to a Swift host. UIKit draws the views and Yoga lays them out. The host recognizes a few module names such as `ExpoCamera` so the same Blood code can run in both apps. It does not load arbitrary Expo packages.
+Blood Native Plasma builds the [Tour app](../examples/tour/src) for an Apple silicon iPhone simulator. Blood runs the app and sends operations to a Swift host. UIKit draws the views and Yoga lays them out. The host recognizes a few module names such as `ExpoCamera` so the same Blood code can run in both apps. It does not load arbitrary Expo packages.
 
 The [Android host](../standalone/android/src/dev/bloodnative/tour) runs on an arm64 emulator. [Build and test both hosts](../standalone/README.md). Keep using Expo for projects that need its plugins, development client or build services.
 
@@ -46,18 +46,20 @@ The [voice note example](../standalone/voice/README.md) uses AVFoundation and An
 
 The [locked note example](../standalone/unlock/README.md) checks local biometric availability and requests a match. It supports cancellation and background handling. Android 9 reports unavailable. The [Expo local authentication API](https://docs.expo.dev/versions/latest/sdk/local-authentication/) also exposes separate enrollment, hardware, security level and modality queries that this host does not implement.
 
+[SQLite batches](../standalone/tests/sqlite/README.md) add atomic groups of statements. [Image transforms](../standalone/tests/imageops/README.md) operate on files copied by the system picker. [Composers](../standalone/tests/compose/README.md) open mail, SMS and calendar drafts or HTTPS links. A successful handoff only confirms presentation.
+
 ## Beyond Tour
 
 These are **gaps** for standalone apps. The [SDK reference](https://docs.expo.dev/versions/v58.0.0/) groups APIs differently from the installed package list. This table groups related work by what an app needs. It excludes legacy aliases and third-party React Native packages.
 
 | Capability to add | iOS starting point | Android starting point |
 | --- | --- | --- |
-| Advanced SQLite APIs and crypto | SQLite transactions and CryptoKit | SQLite transactions and platform crypto |
-| Background audio, multitrack recording, media library management, editing, thumbnails | AVFoundation, PhotosUI, document picker, Core Image | Media3, MediaRecorder, system pickers, MediaStore |
+| SQLite streaming, backup and crypto | SQLite backup APIs and CryptoKit | SQLite and platform crypto |
+| Background audio, multitrack recording, media library management, cropping, thumbnails | AVFoundation, PhotosUI, document picker, Core Image | Media3, MediaRecorder, system pickers, MediaStore |
 | Background location, maps, continuous motion, pedometer, hinge | Core Location, MapKit, Core Motion. No iPhone hinge input. | LocationManager, map provider, SensorManager, Jetpack WindowManager |
 | Push notifications, background tasks, widgets, app intents | UserNotifications, APNs, BackgroundTasks, WidgetKit, App Intents | NotificationManager, push provider, WorkManager, App Widgets, intents |
 | Account sign-in, detailed biometric capability queries, integrity, age range, tracking permission | AuthenticationServices, LocalAuthentication, App Attest and applicable platform APIs | Credential Manager, BiometricPrompt, Play Integrity and applicable platform APIs |
-| Contacts, calendar, SMS, mail, printing, browser, store review | Contacts, EventKit, MessageUI, UIKit, SafariServices, StoreKit | Providers, intents, PrintManager, Custom Tabs, Play In-App Review |
+| Contacts, calendar queries, printing, browser sessions, store review | Contacts, EventKit, MessageUI, UIKit, SafariServices, StoreKit | Providers, intents, PrintManager, Custom Tabs, Play In-App Review |
 | App metadata, cellular carrier, brightness, orientation, screen capture, keep awake | Bundle, Core Telephony and scene APIs | PackageManager, telephony and window APIs |
 | Router, additional UI controls, image effects, gradients, GL, system bars and splash customization | UIKit, Core Animation and Metal | Android Views, drawables, graphics and window APIs |
 
@@ -70,7 +72,7 @@ Test success, unavailable hardware, denied permission where relevant, cancellati
 | Workflow | Standalone status and next check |
 | --- | --- |
 | Expo Go, Dev Client, Dev Menu, Metro and CLI | Local rebuild and install with [run.sh](../standalone/ios/run.sh). No QR client or state-preserving reload. Change a label and rebuild. |
-| Build properties, native project generation, Workflows, Build and Simulators | Local simulator and emulator scripts only. Add CI on macOS, then signed device builds. Android needs a Gradle project and emulator tests. |
+| Build properties, native project generation, Workflows, Build and Simulators | Plasma builds a simulator app, an unprovisioned iPhone app and a debug Android APK. Signing for distribution, store builds and CI remain open. |
 | Submit and Metadata | No store upload workflow here. Validate a signed archive before adding distribution. |
 | Updates, manifests and fingerprints | Rebuild the binary when Blood changes. [Expo Update](https://docs.expo.dev/eas-update/how-it-works/) swaps compatible update assets. This host links the compiled Blood library into the executable. |
 | Hosting, Server, Observe and Insights | No standalone deployment or production telemetry integration. Decide which services the app needs separately. |

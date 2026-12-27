@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.bloodnative.tour.composetests">
+  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36"/>
+  <application android:label="Blood composer tests" android:allowBackup="false"/>
+  <instrumentation android:name="dev.bloodnative.tour.ComposeTests" android:targetPackage="dev.bloodnative.tour.composetests"/>
+</manifest>

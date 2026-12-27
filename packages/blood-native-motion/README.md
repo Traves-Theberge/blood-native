@@ -1,20 +1,20 @@
 # Blood Native Motion
 
-Drag a view, reverse a spring and render the same Blood timeline with Bloodshot. This alpha ships editable Blood source, a frame clock for Expo, an optional sound callback and a local CLI. Bloodshot runs on the development machine. No renderer ships in the phone app.
+Phase turns 400 points into a ring, helix, bloom and globe. The phone and the Bloodshot film sample the same Blood function. This alpha ships editable Blood source, a frame clock for Expo, an optional sound callback and a local CLI. Bloodshot runs on the development machine. No renderer ships in the phone app.
 
 ## Try the lab
 
 Use Node 22.18 or newer, Blood 0.0.23 and the [Blood Native build tools](https://github.com/erkamyaman/blood-native#readme). In an empty directory, point PACK at the absolute path of the local npm archive.
 
 ```sh
-PACK=/absolute/path/blood-native-motion-0.1.0-alpha.1.tgz
+PACK=/absolute/path/blood-native-motion-0.1.0-alpha.2.tgz
 npx --yes --package="$PACK" blood-native-motion demo
 npm install "$PACK"
 npm test
 npx expo start --go --localhost --port 8097
 ```
 
-For sound, append `--sound /path/to/hit.wav` to the demo command before installing. Use a short recording you can distribute. The lab uses four Expo Audio players. The default demo is silent. Tap Play timeline, drag the track to interrupt, then tap Reverse spring. Haptics require a phone.
+For sound, append `--sound /path/to/hit.wav` to the demo command before installing. Use a short recording you can distribute. The lab uses four Expo Audio players. The default demo is silent. Tap Play sequence or pick a shape. Drag sideways to scrub and vertically to rotate. Resume continues from that instant. Reset restores the original camera and ring. Wide layouts separate the sculpture and controls. Expo supplies window dimensions and safe areas but no live hinge bounds. Haptics require a phone.
 
 ## Add to an existing app
 
@@ -22,7 +22,7 @@ Run `npm install "$PACK"` and `npx blood-native-motion init` in a Blood Native a
 
 - Use `Progress {}` in state. Call `reverse()` on tap or `drag(d, displayed, across, down)` on drag. The last two values define the travel vector in points. Draw with `motion_progress(mut v, "phase", s.reveal, native.SMOOTH)`.
 - Apply `press_motion(style)`, `sheet_motion(style, progress, travel)` and `stagger_motion(style, progress, index, count)`. Respect the environment's reduce_motion flag when drawing.
-- Edit src/timeline.blood. The orbit function samples a position and scale in milliseconds. Use `keyframe(ms, start, end, a, b)` for clamped interpolation and `crosses(previous, now, cue)` for a forward cue. The demo issues sound and haptic commands together. Hardware latency varies.
+- Edit src/timeline.blood. The sculpture function takes milliseconds and two particle indices and returns a 3D point. Use `keyframe(ms, start, end, a, b)` for clamped interpolation and `crosses(previous, now, cue)` for a forward cue. The demo issues sound and haptic commands together. Hardware latency varies.
 - Register the optional clock in your Expo entry file. Pass a callback to play preloaded sounds. Listen for clock events from Blood while playing and drop the listener when stopped. See example/main.blood for the complete flow.
 
 ```js
@@ -39,10 +39,10 @@ Set BLOODSHOT_DIR to a configured [Bloodshot](https://github.com/anomalyco/blood
 
 ```sh
 export BLOODSHOT_DIR=/absolute/path/to/bloodshot
-npx blood-native-motion render src/timeline.blood orbit.mp4
+npx blood-native-motion render src/timeline.blood phase.mp4
 ```
 
-The default film paints the orbit at 1920 × 1080 and 60 fps. For another design pass `--painter my-film.blood` with a Bloodshot entry point in namespace bloodshot.native_motion. Start from film/main.blood. The shared source must be pure Blood and use namespace app. The renderer changes only its namespace. Native views, device input and Expo services stay in the app. Add `--sound hit.wav` for FFmpeg to mix hits at the four literal millisecond cues in the supplied timeline.
+The default film renders the sculpture from its default angle at 1920 × 1080 and 60 fps. For another design pass `--painter my-film.blood` with a Bloodshot entry point in namespace bloodshot.native_motion. Start from film/main.blood. The shared source must be pure Blood and use namespace app. The renderer changes only its namespace. Native views, device input and Expo services stay in the app. Add `--sound hit.wav` for FFmpeg to mix hits at the four literal millisecond cues in the supplied timeline.
 
 ## Record a change
 

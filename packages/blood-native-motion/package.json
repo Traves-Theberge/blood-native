@@ -1,6 +1,6 @@
 {
   "name": "blood-native-motion",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "Share Blood motion between native views and Bloodshot films.",
   "license": "MIT",
   "type": "module",

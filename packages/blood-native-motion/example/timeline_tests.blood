@@ -33,13 +33,36 @@ test "motion samples and cues are directional" {
 test "timeline can be interrupted on both platforms" {
     for platform in [native.Platform.Ios, .Android] {
         let t = native.Test.open_in<State, Msg>(State {}, native.Env { platform }, draw, on)
-        t.tap("lab/play")
+        t.tap("lab/deck/actions/play")
         assert t.app.state.playing
         assert t.called("motion", "hit") == "[0]"
-        t.tap("lab/reverse")
+        t.tap("lab/deck/actions/reverse")
         assert !t.app.state.playing
-        assert t.app.state.reveal.open
+        assert t.app.state.ms == 0.0
         t.drag("lab/stage", -260.0, 0.0, 450.0)
-        assert !t.app.state.reveal.open
+        assert t.app.state.ms == 0.0
     }
+}
+
+test "select and scrub without changing the sequence on wide screens" {
+    for width in [390.0f32, 800.0] {
+        let t = native.Test.open_in<State, Msg>(State {}, native.Env { width, height: 620.0, reduce_motion: true }, draw, on)
+        t.tap("lab/deck/forms/form2")
+        assert t.app.state.ms == STRIKE_MS
+        t.tap("lab/deck/actions/play")
+        assert t.app.state.origin == STRIKE_MS
+        t.drag("lab/stage", 50.0, 0.0, 300.0)
+        assert !t.app.state.playing
+        assert t.app.state.ms > STRIKE_MS
+        assert t.app.state.ms < ORBIT_MS
+    }
+}
+
+test "rotating the sculpture changes the camera without scrubbing" {
+    let t = native.Test.open_in<State, Msg>(State {}, native.Env {}, draw, on)
+    t.drag("lab/stage", 0.0, 90.0, 400.0)
+    assert t.app.state.ms == 0.0
+    assert t.app.state.angle > 1.0
+    t.tap("lab/deck/actions/reverse")
+    assert t.app.state.angle == 0.0
 }

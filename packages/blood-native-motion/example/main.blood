@@ -3,10 +3,16 @@ namespace app
 @derive(Eq, std.Json)
 pub struct State {
     take: i64 = 0
+    angle: f32 = 0.0
+    start_angle: f32 = 0.0
     animated: bool = true
     reveal: Progress = Progress {}
     playing: bool = false
     ms: f32 = 0.0
+    origin: f32 = 0.0
+    target: f32 = ORBIT_MS
+    seeking: bool = false
+    session: i64 = 0
 }
 
 @derive(std.Json)
@@ -17,9 +23,10 @@ pub enum Msg {
     Link(str)
     Auto
     Play
-    Reverse
+    Seek(f32, bool)
+    Reset
     Scrub(native.Drag, f32, f32)
-    Frame(f32)
+    Frame(i64, f32)
     Ignore
 }
 
@@ -32,88 +39,132 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
         }
         .Auto => {
             if s.animated { cmds.send(.Play) }
-            else { s.reveal.open = true }
+            else { s.ms = ORBIT_MS }
         }
         .Play => {
-            if s.playing { return }
-            s.reveal = Progress {}
-            s.ms = 0.0
+            if s.playing { s.playing = false; return }
+            if s.ms >= ORBIT_MS { s.ms = 0.0 }
+            s.origin = s.ms
+            s.session = s.session + 1
             s.playing = true
+            s.seeking = false
             cmds.haptic(.Light)
-            cmds.call("motion", "hit", "[0]")
+            if s.ms == 0.0 { cmds.call("motion", "hit", "[0]") }
         }
-        .Reverse => { s.playing = false; s.reveal.reverse() }
+        .Seek(at, instant) => {
+            s.origin = s.ms
+            s.target = at
+            s.session = s.session + 1
+            s.seeking = true
+            s.playing = !instant && s.ms != at
+            if instant { s.ms = at }
+            cmds.haptic(.Light)
+        }
+        .Reset => { s.playing = false; s.ms = 0.0; s.angle = 0.0 }
         .Scrub(d, shown, width) => {
             s.playing = false
+            if d.phase is .Start { s.start_angle = s.angle }
+            s.angle = if d.phase is .Cancel { s.start_angle } else { s.start_angle + d.y * 6.283185 / width }
             s.reveal.drag(d, shown, width, 0.0)
+            if !(d.phase is .Cancel) { s.ms = s.reveal.hand.at * ORBIT_MS }
         }
-        .Frame(ms) => {
-            if !s.playing || ms <= s.ms { return }
+        .Frame(session, elapsed) => {
+            if !s.playing || session != s.session { return }
+            if s.seeking {
+                let t = (elapsed / 540.0).clamp(0.0,1.0)
+                s.ms = s.origin + (s.target - s.origin) * t * t * (3.0 - 2.0 * t)
+                if t >= 1.0 { s.ms = s.target; s.playing = false }
+                return
+            }
+            let ms = s.origin + elapsed
+            if ms <= s.ms { return }
             if crosses(s.ms, ms, TAP_MS) { cmds.haptic(.Light); cmds.call("motion", "hit", "[1]") }
             if crosses(s.ms, ms, STRIKE_MS) { cmds.haptic(.Medium); cmds.call("motion", "hit", "[2]") }
             if crosses(s.ms, ms, LAND_MS) { cmds.haptic(.Heavy); cmds.call("motion", "hit", "[3]") }
             s.ms = ms.min(ORBIT_MS)
-            if s.ms >= ORBIT_MS { s.playing = false; s.reveal.open = true }
+            if s.ms >= ORBIT_MS { s.playing = false; s.ms = ORBIT_MS }
         }
         .Ignore => {}
     }
 }
 
-const RED: native.Color = native.rgb(0xFF504B)
-const PAPER: native.Color = native.rgb(0xFFF0EA)
-const MUTED: native.Color = native.rgb(0xC9B3B0)
-const SURFACE: native.Color = native.rgb(0x281D20)
+const FIRE: native.Color = native.rgb(0xFF5032)
+const PAPER: native.Color = native.rgb(0xFFF7E7)
+const MUTED: native.Color = native.rgb(0xAAA6A4)
+const PANEL: native.Color = native.rgb(0x222123)
 
 pub fn draw(s: State, mut v: native.View<Msg>) {
     v.on_link { move url => .Link(move url) }
-    if s.take > 0 { v.after("take${s.take}", 1800.0, .Auto) }
-    let w = (v.env.width - 48.0).max(80.0)
-    let track = w * 0.72
-    let label = native.Style { font: .Mono, font_size: 12.0, color: MUTED, letter_spacing: 1.0 }
-    let button = native.Style { font_size: 18.0, weight: .Bold, height: 58.0, radius: 29.0, color: PAPER, background: SURFACE }
+    if s.take > 0 { v.after("take${s.take}", 950.0, .Auto) }
+    let w = v.env.width - v.env.left - v.env.right
+    let h = v.env.height - v.env.top - v.env.bottom
+    let wide = w > h && w * 0.5 - 46.0 >= 240.0
+    let pane = if wide { w * 0.5 - 46.0 } else { w - 40.0 }
+
+    let label = native.Style { font: .Mono, font_size: 11.0, color: MUTED, letter_spacing: 1.0 }
+    let button = native.Style { font_size: 16.0, weight: .Bold, height: 48.0, radius: 24.0, color: PAPER, background: PANEL }
     if s.playing {
-        v.listen("timer","motion","clock","[]") { move r =>
+        let session = s.session
+        v.listen("timer$session","motion","clock","[]") { move r =>
             let clock = std.json.decode<Clock>(r.body) catch { _ => return .Ignore }
-            .Frame(clock.ms)
+            .Frame(session,clock.ms)
         }
     }
-    v.col("lab",native.Style { flex: 1.0, padding_x: 24.0, padding_top: v.env.top + 20.0, padding_bottom: v.env.bottom + 20.0, gap: 14.0, background: native.rgb(0x0E090B) }) { v =>
-        let progress = if s.playing { 0.0 } else if !s.animated || v.env.reduce_motion {
-            if s.reveal.hand.held { s.reveal.hand.at } else if s.reveal.open { 1.0 } else { 0.0 }
-        } else { motion_progress(mut v, "phase", s.reveal, native.SMOOTH) }
-        let ms = if s.playing { s.ms } else { progress * ORBIT_MS }
-        let ball = orbit(ms)
-        v.text("brand", "BLOOD NATIVE   ×   BLOODSHOT", native.Style { color: RED, ..label })
-        v.text("title", "Motion lab", native.Style { font_size: 44.0, letter_spacing: -1.5, weight: .Bold, color: PAPER })
-        v.col("stage",native.Style { flex: 1.0, background: native.rgb(0x1B1215), radius: 26.0, justify: .Center }) { v =>
-            v.on_drag { d => .Scrub(d, ms / ORBIT_MS, track * ORBIT_MS / LAND_MS) }
-            v.text("tag","01   /   ORBIT",native.Style { position: .Absolute, left: 22.0, top: 22.0, ..label })
-            v.text("time","${ms.to_i64()} ms",native.Style { position: .Absolute, right: 22.0, top: 22.0, color: RED, ..label })
-            v.col("scene",native.Style { width: w, height: w * 0.5625 }) { v =>
-                let h = w * 0.5625
-                let rail = native.rgb(0x5E4447)
-                v.space("rail",native.Style { position: .Absolute, left: w * 0.14, top: h * 0.58, width: track, height: 1.0, background: rail })
-                for i in 0..4 {
-                    let u = i.to_f32() / 3.0
-                    v.space("stop$i",native.Style { position: .Absolute, left: w * 0.14 + track * u - 3.0, top: h * 0.58 - 3.0, width: 6.0, height: 6.0, radius: 3.0, background: if ball.x >= u { RED } else { rail } })
-                }
-                let r = w * 0.04 * ball.scale
-                for i in 0..12 {
-                    let u = i.to_f32() / 12.0
-                    let g = r * (2.6 - u * 1.6)
-                    v.space("glow$i",native.Style { position: .Absolute, left: w * 0.14 + track * ball.x - g, top: h * 0.58 + track * ball.y - g, width: g * 2.0, height: g * 2.0, radius: g, background: RED.fade(0.009 + 0.09 * u * u) })
-                }
-                v.space("orb",native.Style { position: .Absolute, left: w * 0.14 + track * ball.x - r, top: h * 0.58 + track * ball.y - r, width: r * 2.0, height: r * 2.0, radius: r, background: RED })
-            }
-            v.row("meter", native.Style { position: .Absolute, bottom: 24.0, left: 22.0, width: w - 44.0, align: .End, justify: .Between }) { v =>
+    v.col("lab",native.Style { flex: 1.0, background: native.rgb(0x0C0B0D) }) { v =>
+        let ms = s.ms
+        let instant = v.env.reduce_motion || !s.animated
+        let active = ((ms + TAP_MS * 0.5) / TAP_MS).min(3.0).to_i64()
+        let x = v.env.left + 20.0
+        let y = v.env.top
+        let lower = if wide { h } else if w > 510.0 { h * 0.5 } else { 243.0 }
+        let upper = if wide { h } else { h - lower }
+        let side = pane.min(upper - 64.0).max(64.0)
+        v.col("stage", native.Style { position: .Absolute, left: x, top: y, width: pane, height: upper, align: .Center, justify: .Center }) { v =>
+            v.on_drag { d => .Scrub(d, ms / ORBIT_MS, pane) }
+            v.text("brand","BLOOD NATIVE  ×  BLOODSHOT",native.Style { position: .Absolute, top: 12.0, left: 0.0, color: PAPER, ..label })
+            v.col("field",native.Style { width: side, height: side }) { v =>
+                let pitch_cos = std.f32.cos(s.angle)
+                let pitch_sin = std.f32.sin(s.angle)
                 for i in 0..40 {
-                    let length: f32 = if i % 5 == 0 { 20.0 } else { 8.0 }
-                    v.space("tick$i", native.Style { width: 2.0, height: length, background: if ms >= i.to_f32() / 39.0 * ORBIT_MS { RED } else { native.rgb(0x61454E) } })
+                    for j in 0..10 {
+                        let q = sculpture(ms,i.to_i64(),j.to_i64())
+                        let p = Particle {
+                            x: q.x
+                            y: q.y * pitch_cos - q.z * pitch_sin
+                            z: q.y * pitch_sin + q.z * pitch_cos
+                        }
+                        let r = side * (0.011 + 0.006 * p.z)
+                        let ink = if j == 0 || j == 1 { PAPER } else if j < 4 { native.rgb(0xFF9751) } else { FIRE }
+                        v.space("p${i}_$j",native.Style { position: .Absolute, left: side * (0.5 + 0.49 * p.x) - r, top: side * (0.5 + 0.49 * p.y) - r, width: 2.0 * r, height: 2.0 * r, radius: r, background: ink.fade((0.68 + p.z * 0.55).clamp(0.10,1.0)) })
+                    }
                 }
+            }
+            v.text("hint","Drag sideways to morph, up to rotate",native.Style { position: .Absolute, bottom: 8.0, left: 0.0, color: MUTED, font_size: 14.0 })
+            v.text("time","${ms.to_i64()} ms",native.Style { position: .Absolute, bottom: 9.0, right: 0.0, ..label })
+        }
+        v.col("deck",native.Style { position: .Absolute, left: if wide { x + w - pane - 40.0 } else { x }, top: if wide { y } else { y + upper }, height: lower, width: pane, justify: .Center, gap: if lower > 370.0 { 22.0 } else { 10.0 } }) { v =>
+            v.row("head",native.Style { justify: .Between, align: .Center }) { v =>
+                v.text("title","Phase",native.Style { font_size: 44.0, letter_spacing: -1.8, weight: .Bold, color: PAPER })
+                v.text("count","0${active + 1}  /  04",native.Style { color: FIRE, ..label })
+            }
+            v.row("forms",native.Style { justify: .Between }) { v =>
+                let names = ["Ring", "Helix", "Bloom", "Globe"]
+                for i in 0..4 {
+                    v.button("form$i",names[i],.Seek(i.to_f32() * TAP_MS, instant),press_motion(native.Style { width: pane * 0.24, height: 44.0, radius: 10.0, font_size: 14.0, color: if active == i.to_i64() { native.BLACK } else { PAPER }, background: if active == i.to_i64() { PAPER } else { PANEL }, ..button }))
+                }
+            }
+            v.row("meter", native.Style { height: 44.0, align: .Center, justify: .Between }) { v =>
+                v.on_drag { d => .Scrub(d, ms / ORBIT_MS, pane) }
+                for i in 0..57 {
+                    let t = i.to_f32() / 56.0
+                    let peak = std.f32.cos(t * 11.37)
+                    v.space("tick$i", native.Style { width: 2.5, radius: 1.25, height: 8.0 + 29.0 * peak * peak, background: if ms >= t * ORBIT_MS { FIRE } else { native.rgb(0x585356) } })
+                }
+            }
+            v.row("actions",native.Style { justify: .Between }) { v =>
+                v.button("reverse","Reset",.Reset,press_motion(native.Style { width: pane * 0.30, ..button }))
+                v.button("play",if s.playing { "Pause" } else if ms > 0.0 && ms < ORBIT_MS { "Resume" } else { "Play sequence" },.Play,press_motion(native.Style { width: pane * 0.67, background: FIRE, color: native.BLACK, ..button }))
             }
         }
-        v.text("hint", "Drag across the track to scrub.", native.Style { color: MUTED, font_size: 16.0, line_height: 32.0 })
-        v.button("play", if s.playing { "Playing…" } else { "Play timeline" }, .Play, press_motion(native.Style { background: RED, color: native.BLACK, ..button }))
-        v.button("reverse", "Reverse spring", .Reverse, press_motion(button))
     }
 }

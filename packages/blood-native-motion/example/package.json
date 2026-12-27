@@ -19,6 +19,6 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",
-    "blood-native-motion": "0.1.0-alpha.1"
+    "blood-native-motion": "0.1.0-alpha.2"
   }
 }

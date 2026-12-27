@@ -1,10 +1,10 @@
 namespace app
 
 pub const LAUNCH_MS: f32 = 0.0
-pub const TAP_MS: f32 = 800.0
-pub const STRIKE_MS: f32 = 1600.0
-pub const LAND_MS: f32 = 2400.0
-pub const ORBIT_MS: f32 = 3000.0
+pub const TAP_MS: f32 = 1050.0
+pub const STRIKE_MS: f32 = 2100.0
+pub const LAND_MS: f32 = 3150.0
+pub const ORBIT_MS: f32 = 3800.0
 
 @derive(Copy)
 pub struct Orb { pub x: f32, pub y: f32, pub scale: f32 }
@@ -38,4 +38,37 @@ pub fn keyframe(ms: f32, start: f32, end: f32, a: f32, b: f32) -> f32 {
 
 pub fn crosses(previous: f32, now: f32, cue: f32) -> bool {
     previous < cue && now >= cue
+}
+
+@derive(Copy)
+pub struct Particle { pub x: f32, pub y: f32, pub z: f32 }
+
+priv fn mix_point(a: Particle, b: Particle, t: f32) -> Particle {
+    Particle { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y), z: a.z + t * (b.z - a.z) }
+}
+
+pub fn sculpture(ms: f32, i: i64, j: i64) -> Particle {
+    let time = ms.clamp(0.0, ORBIT_MS)
+    let u = i.to_f32() / 40.0
+    let v = j.to_f32() / 10.0
+    let a = (u + time * 0.00012) * 6.283185
+    let b = v * 6.283185 + a * 2.0
+    let radius = 0.69 + 0.26 * std.f32.cos(b)
+    let ring = Particle { x: radius * std.f32.cos(a), y: radius * std.f32.sin(a), z: 0.26 * std.f32.sin(b) }
+    let h = u * 12.56637 + time * 0.004 + v * 1.5
+    let twist = Particle { x: 0.58 * std.f32.cos(h), y: (u - 0.49) * 1.64, z: 0.58 * std.f32.sin(h) }
+    let petal = 0.15 + (0.55 + 0.29 * std.f32.sin(a * 5.0)) * (0.12 + v)
+    let bloom = Particle { x: petal * std.f32.cos(a), y: petal * std.f32.sin(a), z: 0.24 * std.f32.cos(a * 5.0) }
+    let lat = (v - 0.45) * 3.141593
+    let globe = Particle { x: 0.88 * std.f32.cos(lat) * std.f32.cos(a), y: 0.88 * std.f32.sin(lat), z: 0.88 * std.f32.cos(lat) * std.f32.sin(a) }
+    let t = time / TAP_MS
+    let part = t.min(2.99).to_i64()
+    let k = ((t - part.to_f32() - v * 0.19) / 0.81).clamp(0.0, 1.0)
+    let f = k * k * (3.0 - 2.0 * k)
+    let p = if part == 0 { mix_point(ring, twist, f) } else if part == 1 { mix_point(twist, bloom, f) } else { mix_point(bloom, globe, f) }
+    let tilt = 0.46 * std.f32.cos(time * 0.002)
+    let y = p.y * std.f32.cos(tilt) - p.z * std.f32.sin(tilt)
+    let z = p.z * std.f32.cos(tilt) + p.y * std.f32.sin(tilt)
+    let scale = (1.0 + z * 0.11) * (0.94 + 0.18 * (orbit(time).scale - 1.0))
+    Particle { x: (0.94 * p.x - 0.342 * y) * scale, y: (0.342 * p.x + 0.94 * y) * scale, z }
 }

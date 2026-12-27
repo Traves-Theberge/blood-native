@@ -137,7 +137,7 @@ test('demo includes shared Blood files and cannot overwrite an app', (t) => {
   demo('demo')
   const read = (path) => readFileSync(join(cwd, path), 'utf8')
   assert.match(read('src/timeline.blood'), /pub fn orbit/)
-  assert.match(read('src/main.blood'), /orbit\(ms\)/)
+  assert.match(read('src/main.blood'), /sculpture\(ms,/)
   assert.equal(
     JSON.parse(read('package.json')).dependencies['blood-native-motion'],
     JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version,

@@ -34,7 +34,7 @@ The baseline is [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/). The inst
 
 To add a method, use `Modules.register` for a single reply or `registerCancellable` for work with a stop function. Pair the name and argument list with the Blood call and cover its reply in [the module tests](../standalone/ios/tests/main.swift).
 
-Both targets include SQLite, app metadata, screen metrics, brightness reads and keep-awake controls. iOS adds speech synthesis. See the [module guide](../standalone/ios/README.md) for bindings and limits.
+Both targets include SQLite, app metadata, screen metrics, brightness reads, keep-awake controls and speech synthesis. See the [module guide](../standalone/ios/README.md) for bindings and limits.
 
 ## Expo source inventory
 
@@ -49,7 +49,7 @@ These are **gaps** for standalone apps. The [SDK reference](https://docs.expo.de
 | Capability to add | iOS starting point | Android starting point |
 | --- | --- | --- |
 | Advanced SQLite APIs and crypto | SQLite transactions and CryptoKit | SQLite transactions and platform crypto |
-| Audio recording, media library management, editing, thumbnails, Android speech | AVFoundation, PhotosUI, document picker, Core Image | Media3, MediaRecorder, system pickers, MediaStore, TextToSpeech |
+| Audio recording, media library management, editing, thumbnails | AVFoundation, PhotosUI, document picker, Core Image | Media3, MediaRecorder, system pickers, MediaStore |
 | Background location, maps, continuous motion, pedometer, hinge | Core Location, MapKit, Core Motion. No iPhone hinge input. | LocationManager, map provider, SensorManager, Jetpack WindowManager |
 | Push notifications, background tasks, widgets, app intents | UserNotifications, APNs, BackgroundTasks, WidgetKit, App Intents | NotificationManager, push provider, WorkManager, App Widgets, intents |
 | Authentication, biometrics, integrity, age range, tracking permission | AuthenticationServices, LocalAuthentication, App Attest and applicable platform APIs | Credential Manager, BiometricPrompt, Play Integrity and applicable platform APIs |

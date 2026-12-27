@@ -75,6 +75,44 @@ public final class ServiceTests extends Instrumentation {
     }
 
     private void runTests() throws Exception {
+        expect("speech.speak", 400, " ");
+        expect("speech.speak", 400, 1);
+        expect("speech.stop", 200);
+        StringBuilder spoken = new StringBuilder();
+        runOnMainSync(() -> {
+            services.close();
+            services = new Services(new TestContext(getTargetContext()), engine, done -> {
+                done.accept(spoken.length() == 0);
+                return new Services.Voice() {
+                    public boolean queue(String message) { spoken.append(message); return true; }
+                    public void release() { spoken.append("."); }
+                };
+            });
+        });
+        expect("speech.speak", 200, "Hello");
+        expect("speech.speak", 200, " Tour");
+        expect("speech.stop", 200);
+        equal(spoken.toString(), "Hello Tour.");
+        expect("speech.speak", 503, "Unavailable");
+        equal(spoken.toString(), "Hello Tour..");
+        runOnMainSync(() -> {
+            services.close();
+            services = new Services(new TestContext(getTargetContext()), engine, done -> {
+                done.accept(true);
+                return new Services.Voice() {
+                    public boolean queue(String message) { throw new AssertionError("Stopped"); }
+                    public void release() {}
+                };
+            });
+            services.call(901, "speech", "speak", new JSONArray().put("Stopped"));
+            services.call(0, "speech", "stop", new JSONArray());
+        });
+        if (!Integer.valueOf(901).equals(engine.replies.poll(2, TimeUnit.SECONDS)) || engine.status != 503)
+            throw new AssertionError("Pending speech was not stopped");
+        runOnMainSync(() -> {
+            services.close();
+            services = new Services(new TestContext(getTargetContext()), engine);
+        });
         android.graphics.Bitmap frame = android.graphics.Bitmap.createBitmap(256,256,android.graphics.Bitmap.Config.ARGB_8888);
         frame.eraseColor(0xffffffff);
         if (QR.decode(frame) != null) throw new AssertionError("Blank image produced a code");

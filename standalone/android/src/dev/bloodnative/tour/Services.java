@@ -1,6 +1,8 @@
 package dev.bloodnative.tour;
 
 import android.animation.ValueAnimator;
+import android.speech.tts.TextToSpeech;
+import java.util.function.Consumer;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -67,7 +69,71 @@ final class Services implements AutoCloseable {
     private final Map<Integer, Runnable> cancellations = new HashMap<>();
     private boolean closed;
 
+    interface Voice {
+        boolean queue(String text);
+        void release();
+    }
+
+    interface Factory {
+        Voice create(Consumer<Boolean> ready);
+    }
+
+    private final Factory voices;
+    private Voice voice;
+    private boolean ready;
+    private int generation;
+    private final List<Runnable> waiting = new ArrayList<>();
+    private final Runnable timeout = () -> initialized(false);
+
     Services(Activity activity, Engine engine) {
+        this(activity, engine, callback -> new Voice() {
+            final TextToSpeech tts = new TextToSpeech(activity.getApplicationContext(),
+                status -> callback.accept(status == TextToSpeech.SUCCESS));
+            public boolean queue(String text) {
+                return tts.speak(text, TextToSpeech.QUEUE_ADD, null, null) == TextToSpeech.SUCCESS;
+            }
+            public void release() {
+                tts.stop();
+                tts.shutdown();
+            }
+        });
+    }
+
+    private void initialized(boolean success) {
+        main.removeCallbacks(timeout);
+        ready = success;
+        if (!success) {
+            generation++;
+            if (voice != null) voice.release();
+            voice = null;
+        }
+        List<Runnable> jobs = new ArrayList<>(waiting);
+        waiting.clear();
+        for (Runnable job : jobs) job.run();
+    }
+
+    private void speak(int token, String message) {
+        Runnable job = () -> {
+            boolean accepted = ready && voice.queue(message);
+            finish(token, accepted ? 200 : 503, accepted ? "" : "Speech unavailable");
+        };
+        if (ready) {
+            job.run();
+            return;
+        }
+        if (voice == null) {
+            int current = ++generation;
+            voice = voices.create(success -> main.post(() -> {
+                if (!closed && current == generation) initialized(success);
+            }));
+            main.postDelayed(timeout, 10000);
+        }
+        waiting.add(job);
+        if (token != 0) cancellations.put(token, () -> waiting.remove(job));
+    }
+
+    Services(Activity activity, Engine engine, Factory voices) {
+        this.voices = voices;
         this.activity = activity;
         this.engine = engine;
     }
@@ -90,6 +156,8 @@ final class Services implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        waiting.clear();
+        initialized(false);
         for (Runnable cancel : cancellations.values()) cancel.run();
         cancellations.clear();
         main.removeCallbacksAndMessages(null);
@@ -112,6 +180,19 @@ final class Services implements AutoCloseable {
         try {
             String result;
             switch (module + "." + method) {
+                case "speech.speak": {
+                    count(args, 1);
+                    String message = text(args, 0);
+                    if (message.trim().isEmpty() || message.length() > TextToSpeech.getMaxSpeechInputLength())
+                        throw new IllegalArgumentException();
+                    speak(token, message);
+                    return true;
+                }
+                case "speech.stop":
+                    count(args, 0);
+                    initialized(false);
+                    result = "";
+                    break;
                 case "app.info": {
                     PackageInfo info = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
                     result = new JSONObject().put("identifier", info.packageName)

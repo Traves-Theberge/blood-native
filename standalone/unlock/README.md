@@ -6,7 +6,7 @@ The note is a literal string in the demo. The host reports a local match to Bloo
 
 ## Try it
 
-Use the [standalone toolchain](../README.md) and the simulator or emulator identifier on your machine. This example replaces the development shell's current screen. Run the same command with `examples/tour` to restore Tour.
+Use the [standalone toolchain](../README.md) and the simulator or emulator identifier on your machine. The example installs alongside Tour under its own development ID.
 
 ```sh
 standalone/run ios standalone/unlock "$IOS_UDID"

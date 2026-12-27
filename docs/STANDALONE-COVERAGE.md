@@ -46,7 +46,7 @@ The [voice note example](../standalone/voice/README.md) uses AVFoundation and An
 
 The [locked note example](../standalone/unlock/README.md) checks local biometric availability and requests a match. It supports cancellation and background handling. Android 9 reports unavailable. The [Expo local authentication API](https://docs.expo.dev/versions/latest/sdk/local-authentication/) also exposes separate enrollment, hardware, security level and modality queries that this host does not implement.
 
-[SQLite batches](../standalone/tests/sqlite/README.md) add atomic groups of statements. [Image transforms](../standalone/tests/imageops/README.md) operate on files copied by the system picker. [Composers](../standalone/tests/compose/README.md) open mail, SMS and calendar drafts or HTTPS links. A successful handoff only confirms presentation.
+[SQLite batches](../standalone/tests/sqlite/README.md) add atomic groups of statements. [Image transforms](../standalone/tests/imageops/README.md) operate on files copied by the system picker. [Composers](../standalone/tests/compose/README.md) open mail, SMS and calendar drafts or HTTPS links. A successful handoff only confirms presentation. The same module opens a plain text print panel. [UUIDs and text digests](../standalone/tests/crypto/README.md) use platform APIs.
 
 ## Beyond Tour
 
@@ -54,12 +54,12 @@ These are **gaps** for standalone apps. The [SDK reference](https://docs.expo.de
 
 | Capability to add | iOS starting point | Android starting point |
 | --- | --- | --- |
-| SQLite streaming, backup and crypto | SQLite backup APIs and CryptoKit | SQLite and platform crypto |
-| Background audio, multitrack recording, media library management, cropping, thumbnails | AVFoundation, PhotosUI, document picker, Core Image | Media3, MediaRecorder, system pickers, MediaStore |
+| SQLite streaming, backup and additional crypto APIs | SQLite backup APIs and CryptoKit | SQLite and platform crypto |
+| Background audio, multitrack recording, media library management, thumbnails | AVFoundation, PhotosUI, document picker, Core Image | Media3, MediaRecorder, system pickers, MediaStore |
 | Background location, maps, continuous motion, pedometer, hinge | Core Location, MapKit, Core Motion. No iPhone hinge input. | LocationManager, map provider, SensorManager, Jetpack WindowManager |
 | Push notifications, background tasks, widgets, app intents | UserNotifications, APNs, BackgroundTasks, WidgetKit, App Intents | NotificationManager, push provider, WorkManager, App Widgets, intents |
 | Account sign-in, detailed biometric capability queries, integrity, age range, tracking permission | AuthenticationServices, LocalAuthentication, App Attest and applicable platform APIs | Credential Manager, BiometricPrompt, Play Integrity and applicable platform APIs |
-| Contacts, calendar queries, printing, browser sessions, store review | Contacts, EventKit, MessageUI, UIKit, SafariServices, StoreKit | Providers, intents, PrintManager, Custom Tabs, Play In-App Review |
+| Contacts, calendar queries, PDF printing, browser sessions, store review | Contacts, EventKit, MessageUI, UIKit, SafariServices, StoreKit | Providers, intents, PrintManager, Custom Tabs, Play In-App Review |
 | App metadata, cellular carrier, brightness, orientation, screen capture, keep awake | Bundle, Core Telephony and scene APIs | PackageManager, telephony and window APIs |
 | Router, additional UI controls, image effects, gradients, GL, system bars and splash customization | UIKit, Core Animation and Metal | Android Views, drawables, graphics and window APIs |
 

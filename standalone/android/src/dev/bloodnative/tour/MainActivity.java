@@ -115,6 +115,11 @@ public final class MainActivity extends Activity {
         pickers.onActivityResult(request,result,data);
     }
 
+    private String linkScheme() {
+        String name = getPackageName();
+        return name.startsWith("dev.bloodnative.plasma.") ? "plasma" + name.substring(name.lastIndexOf('.') + 1) : "bloodtour";
+    }
+
     private void permission(int token) {
         boolean granted = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         boolean ask = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA);
@@ -146,7 +151,7 @@ public final class MainActivity extends Activity {
                 case "linking.url":
                     links = token;
                     Uri url = getIntent().getData();
-                    if (url != null && "bloodtour".equals(url.getScheme()) && args.optBoolean(0))
+                    if (url != null && linkScheme().equals(url.getScheme()) && args.optBoolean(0))
                         engine.reply(token,true,200,url.toString(),true);
                     return;
                 case "app.state": state = token; return;

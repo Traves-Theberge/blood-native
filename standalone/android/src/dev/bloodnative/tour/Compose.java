@@ -1,7 +1,22 @@
 package dev.bloodnative.tour;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
+import android.graphics.Canvas;
+import android.graphics.Rect;
+import android.graphics.pdf.PdfDocument;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.ParcelFileDescriptor;
+import android.print.PageRange;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintDocumentInfo;
+import android.print.PrintManager;
+import android.print.pdf.PrintedPdfDocument;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import java.io.IOException;
+import java.util.ArrayList;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.CalendarContract;
@@ -76,23 +91,129 @@ final class Compose {
         }
     }
 
+    static final class Document extends PrintDocumentAdapter {
+        final String title, body;
+        private final Activity activity;
+        private PrintAttributes attrs;
+        private StaticLayout layout;
+        private final ArrayList<Integer> offsets = new ArrayList<>();
+
+        Document(Activity activity, JSONArray args) {
+            this.activity = activity;
+            title = text(args, 0, 128, false);
+            body = text(args, 1, 16384, true);
+            if (args.length() != 2 || blank(title) || blank(body)) throw new IllegalArgumentException();
+        }
+
+        private static boolean blank(String value) {
+            return value.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c) || c == 133);
+        }
+
+        int paginate(int width, int height) {
+            if (width < 36 || height < 36) throw new IllegalArgumentException();
+            TextPaint font = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
+            font.setTextSize(12);
+            layout = StaticLayout.Builder.obtain(body, 0, body.length(), font, width).build();
+            offsets.clear();
+            offsets.add(0);
+            int start = 0;
+            for (int line = 0; line < layout.getLineCount(); line++) {
+                int top = layout.getLineTop(line);
+                int bottom = layout.getLineBottom(line);
+                if (bottom - top > height) throw new IllegalArgumentException();
+                if (bottom - start > height) {
+                    offsets.add(top);
+                    start = top;
+                }
+            }
+            if (offsets.size() > 256) throw new IllegalArgumentException();
+            return offsets.size();
+        }
+
+        private static final class Pages extends PrintedPdfDocument implements AutoCloseable {
+            Pages(Activity activity, PrintAttributes attributes) { super(activity, attributes); }
+        }
+
+        @Override public void onLayout(PrintAttributes old, PrintAttributes next, CancellationSignal signal,
+                                      LayoutResultCallback callback, Bundle extras) {
+            attrs = null;
+            if (signal.isCanceled()) { callback.onLayoutCancelled(); return; }
+            try (Pages pdf = new Pages(activity, next)) {
+                Rect area = pdf.getPageContentRect();
+                int count = paginate(area.width() - 48, area.height() - 48);
+                PrintDocumentInfo info = new PrintDocumentInfo.Builder("Document.pdf")
+                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(count).build();
+                attrs = next;
+                callback.onLayoutFinished(info, !next.equals(old));
+            } catch (RuntimeException error) {
+                callback.onLayoutFailed("Cannot lay out this document");
+            }
+        }
+
+        @Override public void onWrite(PageRange[] ranges, ParcelFileDescriptor destination,
+                                     CancellationSignal signal, WriteResultCallback callback) {
+            ArrayList<PageRange> written = new ArrayList<>();
+            try (ParcelFileDescriptor.AutoCloseOutputStream stream = new ParcelFileDescriptor.AutoCloseOutputStream(destination);
+                 Pages pdf = new Pages(activity, attrs)) {
+                for (int index = 0; index < offsets.size(); index++) {
+                    if (signal.isCanceled()) break;
+                    boolean selected = false;
+                    for (PageRange range : ranges) {
+                        if (index >= range.getStart() && index <= range.getEnd()) selected = true;
+                    }
+                    if (!selected) continue;
+                    PdfDocument.Page page = pdf.startPage(index);
+                    try {
+                        Canvas canvas = page.getCanvas();
+                        int top = offsets.get(index);
+                        int bottom = index + 1 < offsets.size() ? offsets.get(index + 1) : layout.getHeight();
+                        canvas.translate(24, 24 - top);
+                        canvas.clipRect(0, top, layout.getWidth(), bottom);
+                        layout.draw(canvas);
+                    } finally {
+                        pdf.finishPage(page);
+                    }
+                    written.add(new PageRange(index, index));
+                }
+                if (!signal.isCanceled() && !written.isEmpty()) pdf.writeTo(stream);
+            } catch (IOException | RuntimeException error) {
+                if (signal.isCanceled()) callback.onWriteCancelled();
+                else callback.onWriteFailed("Cannot render this document");
+                return;
+            }
+            if (signal.isCanceled()) callback.onWriteCancelled();
+            else if (written.isEmpty()) callback.onWriteFailed("No pages selected");
+            else callback.onWriteFinished(written.toArray(new PageRange[0]));
+        }
+    }
+
     boolean call(int token, String module, String method, JSONArray args) {
         Intent intent;
+        Document document;
         try {
+            document = "print".equals(module) && "text".equals(method) ? new Document(activity, args) : null;
             intent = draft(module + "." + method, args);
         } catch (IllegalArgumentException invalid) {
             engine.reply(token, false, 400, "Invalid draft");
             return true;
         }
-        if (intent == null) return false;
+        if (intent == null && document == null) return false;
         if (activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus()) {
             engine.reply(token, false, 409, "Cannot present now");
             return true;
         }
         try {
-            activity.startActivity(intent);
+            if (document != null) {
+                PrintManager manager = activity.getSystemService(PrintManager.class);
+                if (manager == null || manager.print(document.title, document, null) == null) {
+                    engine.reply(token, false, 503, "Printing unavailable");
+                    return true;
+                }
+            } else {
+                activity.startActivity(intent);
+            }
             engine.reply(token, true, 200, "");
-        } catch (ActivityNotFoundException | SecurityException unavailable) {
+        } catch (RuntimeException unavailable) {
             engine.reply(token, false, 503, "No handler available");
         }
         return true;

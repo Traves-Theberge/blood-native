@@ -40,6 +40,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.KeyStore;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -48,6 +49,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -193,6 +195,21 @@ final class Services implements AutoCloseable {
                     initialized(false);
                     result = "";
                     break;
+                case "crypto.randomUUID":
+                    count(args, 0);
+                    result = UUID.randomUUID().toString();
+                    break;
+                case "crypto.digest": {
+                    count(args, 2);
+                    String algorithm = text(args, 0);
+                    if (!algorithm.matches("SHA-?(256|384|512)")) throw new IllegalArgumentException();
+                    String name = "SHA-" + algorithm.substring(algorithm.length() - 3);
+                    byte[] bytes = MessageDigest.getInstance(name).digest(text(args, 1).getBytes(UTF_8));
+                    StringBuilder hex = new StringBuilder(bytes.length * 2);
+                    for (byte b : bytes) hex.append(Character.forDigit((b & 255) >>> 4, 16)).append(Character.forDigit(b & 15, 16));
+                    result = hex.toString();
+                    break;
+                }
                 case "app.info": {
                     PackageInfo info = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
                     result = new JSONObject().put("identifier", info.packageName)

@@ -7,7 +7,11 @@ guard case let .event(title, start, end, place, notes) = ComposeDraft("calendar.
 precondition(title == "Visit" && start.timeIntervalSince1970 == 1 && end.timeIntervalSince1970 == 2 && place == "Park" && notes == "Note")
 guard case let .web(url) = ComposeDraft("browser.open", ["https://example.org/?q=a%20b"]) else { fatalError() }
 precondition(url.absoluteString == "https://example.org/?q=a%20b")
+guard case .document("Example", "Line 1\nLine 2") = ComposeDraft("print.text", ["Example", "Line 1\nLine 2"]) else { fatalError() }
 let invalid: [(String, [Any])] = [
+    ("print.text", ["", "hi"]), ("print.text", ["Title", " "]), ("print.text", ["Test\n", "abc"]),
+    ("print.text", [String(repeating: "x", count: 129), "abc"]), ("print.text", ["Test", String(repeating: "x", count: 16385)]),
+    ("print.text", ["Test", "abc", true]), ("print.text", ["Test", 3]),
     ("mail.compose", []), ("mail.compose", ["a@b.co", "a\nBcc: bad", ""]), ("mail.compose", ["a@b.co?cc=x", "", ""]),
     ("sms.compose", ["+123,456", "hi"]), ("sms.compose", [123, "hi"]),
     ("calendar.compose", ["Hi", true, 2, "", ""]), ("calendar.compose", ["Hi", 2, 1, "", ""]),
@@ -16,4 +20,4 @@ let invalid: [(String, [Any])] = [
     ("browser.open", ["https://"]), ("browser.open", ["https://example.org:98765/"])
 ]
 for (name, args) in invalid { precondition(ComposeDraft(name, args) == nil) }
-print("Passed four drafts and \(invalid.count) rejected inputs")
+print("Passed five drafts and \(invalid.count) rejected inputs")

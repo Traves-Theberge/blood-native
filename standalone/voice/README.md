@@ -1,6 +1,6 @@
 # Voice note
 
-Run this standalone Blood example on a simulator or emulator from the repository root. It replaces the Tour demo in the same development shell. Use the device identifier from `xcrun simctl list devices booted` or `adb devices`.
+Run this standalone Blood example on a simulator or emulator from the repository root. It installs alongside Tour under its own development ID. Use the device identifier from `xcrun simctl list devices booted` or `adb devices`.
 
 ```sh
 standalone/run ios standalone/voice "$IOS_UDID"

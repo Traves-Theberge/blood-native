@@ -2,6 +2,7 @@ import UIKit
 import AVFoundation
 import Network
 import CoreMotion
+import CryptoKit
 
 private func respond(_ finish: Modules.Reply, _ value: [String: Any]) {
     guard let data = try? JSONSerialization.data(withJSONObject: value) else {
@@ -13,6 +14,24 @@ private func respond(_ finish: Modules.Reply, _ value: [String: Any]) {
 
 extension Modules {
     func installServices(session: URLSession = .shared) {
+        register("crypto", "randomUUID") { args, finish in
+            guard args.isEmpty else { return finish(false, 400, "Expected no arguments") }
+            finish(true, 200, UUID().uuidString.lowercased())
+        }
+        register("crypto", "digest") { args, finish in
+            guard args.count == 2, let algorithm = args[0] as? String, let text = args[1] as? String else {
+                return finish(false, 400, "Expected algorithm and text")
+            }
+            let input = Data(text.utf8)
+            let bytes: [UInt8]
+            switch algorithm {
+            case "SHA256", "SHA-256": bytes = Array(SHA256.hash(data: input))
+            case "SHA384", "SHA-384": bytes = Array(SHA384.hash(data: input))
+            case "SHA512", "SHA-512": bytes = Array(SHA512.hash(data: input))
+            default: return finish(false, 400, "Unsupported digest")
+            }
+            finish(true, 200, bytes.map { String(format: "%02x", $0) }.joined())
+        }
         registerCancellable("http", "fetch") { args, finish in
             guard let text = args.first as? String, let url = URL(string: text),
                   ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else {

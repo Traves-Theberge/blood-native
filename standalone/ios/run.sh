@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+source standalone/identity.sh
 out="$PWD/.build/standalone"
 yoga="$out/yoga"
 platform="${PLASMA_IOS_PLATFORM:-iphonesimulator}"
@@ -35,9 +36,16 @@ fi
 cp examples/tour/assets/{*.ttf,*.mp4,*.png,Anton-OFL.txt} "$app/"
 cp "$yoga/LICENSE" "$app/Yoga-LICENSE.txt"
 cp standalone/ios/Info.plist "$app/"
+cp standalone/ios/identifier.plist "$out/identifier.plist"
+plutil -replace application-identifier -string "$ios_id" "$out/identifier.plist"
+if [ -n "$slug" ]; then
+  plutil -replace CFBundleIdentifier -string "$ios_id" "$app/Info.plist"
+  plutil -replace CFBundleName -string "$slug" "$app/Info.plist"
+  plutil -replace CFBundleURLTypes.0.CFBundleURLSchemes.0 -string "$scheme" "$app/Info.plist"
+fi
 link=()
 if [ "$platform" = iphonesimulator ]; then
-  link=(-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker standalone/ios/identifier.plist)
+  link=(-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker "$out/identifier.plist")
 else
   plutil -insert CFBundleSupportedPlatforms -json '["iPhoneOS"]' "$app/Info.plist"
   plutil -insert UIDeviceFamily -json '[1]' "$app/Info.plist"
@@ -52,4 +60,4 @@ codesign --force --sign - "$app"
 if [ "${BLOOD_BUILD_ONLY:-0}" = 1 ]; then echo "$app"; exit 0; fi
 device="${1:-booted}"
 xcrun simctl install "$device" "$app"
-xcrun simctl launch --terminate-running-process "$device" dev.bloodnative.tour.standalone
+xcrun simctl launch --terminate-running-process "$device" "$ios_id"

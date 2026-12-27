@@ -2,7 +2,7 @@
 set -euo pipefail
 base="$(cd "$(dirname "$0")" && pwd)"
 usage() {
-  printf '%s\n' 'Blood Native Plasma' '  plasma doctor ios|android' '  plasma build ios|ios-sim|android [app-directory]' '  plasma run ios|android [app-directory] [device]'
+  printf '%s\n' 'Blood Native Plasma' '  plasma create name' '  plasma doctor ios|android' '  plasma build ios|ios-sim|android [app-directory]' '  plasma run ios|android [app-directory] [device]'
 }
 missing=0
 check() {
@@ -11,6 +11,16 @@ check() {
 }
 case "${1:-}" in
   help|--help|-h|'') usage; exit 0 ;;
+  create)
+    if [ "$#" != 2 ] || [[ ! "$2" =~ ^[a-z][a-z0-9]{0,39}$ ]]; then
+      echo 'Use a lowercase name starting with a letter, up to 40 letters and digits.' >&2
+      exit 2
+    fi
+    mkdir "$2"
+    cp -R "$base/../examples/counter/src" "$2/src"
+    printf '%s\n' "$2" > "$2/plasma.name"
+    printf 'Created %s. Try plasma run ios %s or plasma run android %s\n' "$2" "$2" "$2"
+    ;;
   doctor)
     check command -v git
     check bash -c 'blood --version | grep -F "blood 0.0.23 "'

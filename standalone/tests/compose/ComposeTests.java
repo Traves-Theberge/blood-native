@@ -25,6 +25,16 @@ public final class ComposeTests extends Instrumentation {
         throw new AssertionError(name);
     }
 
+    private static Compose.Document document(Object... args) {
+        return new Compose.Document(null, new JSONArray(Arrays.asList(args)));
+    }
+
+    private static void invalidDocument(Object... args) {
+        try { document(args); }
+        catch (IllegalArgumentException expected) { return; }
+        throw new AssertionError("print.text");
+    }
+
     @Override public void onStart() {
         Bundle report = new Bundle();
         try {
@@ -57,7 +67,18 @@ public final class ComposeTests extends Instrumentation {
             reject("browser.open", "https://x@y.org/");
             reject("browser.open", "https://");
             reject("browser.open", "https://example.org:98765/");
-            report.putString("summary", "Passed four intents and 13 rejected inputs");
+            Compose.Document page = document("Example", "Line 1\nLine 2");
+            if (page.paginate(500, 700) != 1) throw new AssertionError("Short text");
+            Compose.Document longText = document("Example", new String(new char[120]).replace("\0", "Line\n"));
+            if (longText.paginate(500, 700) < 2) throw new AssertionError("Multiple pages");
+            invalidDocument("", "hi");
+            invalidDocument("Title", " ");
+            invalidDocument("Test\n", "abc");
+            invalidDocument(new String(new char[129]).replace('\0', 'x'), "abc");
+            invalidDocument("Test", new String(new char[16385]).replace('\0', 'x'));
+            invalidDocument("Test", "abc", true);
+            invalidDocument("Test", 3);
+            report.putString("summary", "Passed four intents, print pagination and 20 rejected inputs");
             finish(Activity.RESULT_OK, report);
         } catch (Throwable error) {
             report.putString("error", android.util.Log.getStackTraceString(error));

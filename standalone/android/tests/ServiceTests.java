@@ -75,6 +75,19 @@ public final class ServiceTests extends Instrumentation {
     }
 
     private void runTests() throws Exception {
+        String uuid = expect("crypto.randomUUID", 200);
+        if (!uuid.matches("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}") || uuid.equals(expect("crypto.randomUUID", 200)))
+            throw new AssertionError("Expected distinct UUID v4 values");
+        expect("crypto.randomUUID", 400, "unexpected");
+        expect("crypto.digest", 400, "SHA256");
+        expect("crypto.digest", 400, "SHA256", 1);
+        expect("crypto.digest", 400, "MD5", "abc");
+        equal(expect("crypto.digest", 200, "SHA256", "abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        equal(expect("crypto.digest", 200, "SHA-384", ""),
+            "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b");
+        equal(expect("crypto.digest", 200, "SHA512", "🩸"),
+            "06754c80da4dde16d82cfc114e473997c76303dfa64644d42599af877ad946840e38190667aefe659f0dbf60ad4162cfae0add35b131f0e96c29c3cfcd2deb52");
         expect("speech.speak", 400, " ");
         expect("speech.speak", 400, 1);
         expect("speech.stop", 200);

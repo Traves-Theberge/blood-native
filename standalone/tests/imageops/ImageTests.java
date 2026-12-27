@@ -30,6 +30,16 @@ public class ImageTests extends Instrumentation {
         catch (ImageOps.Failure error) { if (error.code != code) throw error; }
     }
 
+    private Bitmap crop(File file, int x, int y, int width, int height) throws Exception {
+        JSONArray args = new JSONArray(Arrays.asList(Uri.fromFile(file).toString(), x,y,width,height));
+        return BitmapFactory.decodeFile(ImageOps.transform(args,root,true).getPath());
+    }
+
+    private void rejectCrop(File file, int x, int y, int width, int height, int code) throws Exception {
+        try { crop(file,x,y,width,height); throw new AssertionError("Accepted invalid crop"); }
+        catch (ImageOps.Failure error) { if (error.code != code) throw error; }
+    }
+
     @Override public void onCreate(Bundle data) { super.onCreate(data); start(); }
 
     @Override public void onStart() {
@@ -47,12 +57,21 @@ public class ImageTests extends Instrumentation {
             Bitmap image = BitmapFactory.decodeFile(result.getPath());
             if (image.getWidth()!=1 || image.getHeight()!=2 || image.getPixel(0,0)!=Color.BLUE ||
                 image.getPixel(0,1)!=Color.RED) throw new AssertionError("Wrong output pixels");
+            Bitmap right = crop(source,1,0,1,1), bottom = crop(result,0,1,1,1);
+            if (right.getWidth()!=1 || bottom.getHeight()!=1 || right.getPixel(0,0)!=Color.BLUE ||
+                bottom.getPixel(0,0)!=Color.RED) throw new AssertionError("Wrong crop");
             Bitmap resized = BitmapFactory.decodeFile(transform(result,6,3,0,false).getPath());
             if (resized.getWidth()!=6 || resized.getHeight()!=3) throw new AssertionError("Wrong output size");
             File outside = new File(root,"outside.png");
             Files.copy(source.toPath(), outside.toPath());
             File link = new File(folder,"link.png");
             Files.createSymbolicLink(link.toPath(),outside.toPath());
+            rejectCrop(link,0,0,1,1,400);
+            rejectCrop(source,0,0,0,1,400);
+            rejectCrop(source,1,0,2,1,400);
+            rejectCrop(source,0,1,1,1,400);
+            rejectCrop(source,-1,0,1,1,400);
+            rejectCrop(source,0,0,4096,4096,413);
             reject(link,0,0,0,false,400);
             reject(outside,0,0,0,false,400);
             reject(source,1,0,0,false,400);
@@ -61,7 +80,7 @@ public class ImageTests extends Instrumentation {
             reject(source,4096,4096,0,true,413);
             Files.write(source.toPath(), new byte[]{0,1,2});
             reject(source,0,0,0,false,422);
-            report.putString("summary","Passed Android rotation, flip, resize, bounds, type, corruption and sandbox checks");
+            report.putString("summary","Passed Android crop, rotation, flip, resize, bounds, type, corruption and sandbox checks");
             finish(Activity.RESULT_OK,report);
         } catch (Throwable error) {
             report.putString("error",android.util.Log.getStackTraceString(error));

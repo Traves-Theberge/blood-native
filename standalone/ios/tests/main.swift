@@ -459,3 +459,21 @@ func checkBiometrics() {
     print("Passed injected biometric availability, denial, cancellation, late replies and success")
 }
 checkBiometrics()
+
+func checkCrypto() {
+    let uuid = request(1100, "crypto", "randomUUID")
+    precondition(uuid != request(1101, "crypto", "randomUUID"))
+    precondition(uuid.range(of: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", options: .regularExpression) != nil)
+    _ = request(1102, "crypto", "randomUUID", ["unexpected"], status: 400)
+    _ = request(1103, "crypto", "digest", ["SHA256"], status: 400)
+    _ = request(1104, "crypto", "digest", ["SHA256", 1], status: 400)
+    _ = request(1105, "crypto", "digest", ["MD5", "abc"], status: 400)
+    precondition(request(1106, "crypto", "digest", ["SHA256", "abc"]) ==
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    precondition(request(1107, "crypto", "digest", ["SHA-384", ""]) ==
+        "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b")
+    precondition(request(1108, "crypto", "digest", ["SHA512", "🩸"]) ==
+        "06754c80da4dde16d82cfc114e473997c76303dfa64644d42599af877ad946840e38190667aefe659f0dbf60ad4162cfae0add35b131f0e96c29c3cfcd2deb52")
+    print("Passed UUID v4 and UTF-8 digest checks")
+}
+checkCrypto()

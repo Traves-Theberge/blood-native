@@ -19,6 +19,16 @@ plasma build android
 
 The doctor checks local tool paths and the Blood version. An iOS build targets an arm64 iPhone and writes `.build/standalone/device/Tour.app`. It needs provisioning and signing before installation. The simulator build writes `.build/standalone/Tour.app`. Android produces a debug-signed arm64 APK at `.build/android/Tour.apk`. These commands leave installed apps alone.
 
+## Create an app
+
+```sh
+plasma create firstapp
+plasma run ios firstapp "$IOS_UDID"
+plasma run android firstapp emulator-5580
+```
+
+Open `firstapp/src/main.blood` to edit the counter and run the command again. The name starts with a lowercase letter and accepts up to 40 lowercase letters and digits. The launcher refuses to overwrite an existing folder. Choose a unique name. The generated `plasma.name` sets the display name, the development ID `dev.bloodnative.plasma.firstapp` and the URL scheme `plasmafirstapp`. Two folders with the same name in this file target the same installation.
+
 ## Try Tour
 
 Use Blood 0.0.23 and Git. Both targets fetch and check the same pinned Yoga source on first build. Android downloads ZXing Core 3.5.3 from Maven Central and verifies its SHA-256 for QR decoding.
@@ -35,7 +45,7 @@ plasma run android examples/tour emulator-5580
 
 If multiple simulators are running, use `plasma run ios examples/tour "$IOS_UDID"`. To try a second app, run `standalone/run ios examples/counter` or `standalone/run android examples/counter emulator-5580`. Tap More twice, then Less. The counter should show 1. Run the original command again to restore Tour.
 
-These are development shells. They share Tour's identifiers, storage and bundled resources across examples on each platform. Run only trusted examples. The launcher expects a src/package.blood named app with a default State, Msg, draw and on, as in Counter. It does not generate arbitrary native projects or provision app store builds.
+These are development shells. Apps without a plasma.name file share Tour's identifiers and storage. All builds still include Tour's resources and native module declarations. Run only trusted examples. The launcher expects a src/package.blood named app with a default State, Msg, draw and on, as in Counter. It does not generate arbitrary native projects or provision app store builds.
 
 Try the [voice note example](voice/README.md) to record and play a temporary audio clip with native APIs.
 
@@ -44,12 +54,14 @@ Try the [locked note example](unlock/README.md) to check biometric availability 
 ## More native modules
 
 * [SQLite batches](tests/sqlite/README.md) commit related changes together and roll back on failure.
-* [Image transforms](tests/imageops/README.md) resize, flip and rotate a photo selected with the system picker.
-* [Drafts and links](tests/compose/README.md) open mail, SMS, calendar and HTTPS handlers. People decide whether to send or save.
+* [Image transforms](tests/imageops/README.md) crop, resize, flip and rotate a photo selected with the system picker.
+* [Drafts and links](tests/compose/README.md) open mail, SMS, calendar and HTTPS handlers. People decide whether to send or save. The same guide covers plain text printing with system confirmation.
+* [UUIDs and digests](tests/crypto/README.md) use system libraries on each platform.
 
 ## Verify
 
 ```sh
+standalone/tests/create.sh
 standalone/voice/test.sh
 standalone/unlock/test.sh
 standalone/ios/tests/run.sh

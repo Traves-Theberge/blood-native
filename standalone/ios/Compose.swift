@@ -5,6 +5,7 @@ enum ComposeDraft {
     case sms(String, String)
     case event(String, Date, Date, String, String)
     case web(URL)
+    case document(String, String)
 
     init?(_ operation: String, _ args: [Any]) {
         func text(_ index: Int, _ limit: Int, multiline: Bool = false) -> String? {
@@ -35,6 +36,11 @@ enum ComposeDraft {
                   let start = date(1), let end = date(2), start < end, let place = text(3, 512),
                   let notes = text(4, 16384, multiline: true) else { return nil }
             self = .event(title, start, end, place, notes)
+        case ("print.text", 2):
+            guard let title = text(0, 128), !title.trimmingCharacters(in: .whitespaces).isEmpty,
+                  let body = text(1, 16384, multiline: true),
+                  !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            self = .document(title, body)
         case ("browser.open", 1):
             guard let raw = text(0, 4096), raw.hasPrefix("https://"),
                   let url = URL(string: raw, encodingInvalidCharacters: false),
@@ -56,10 +62,11 @@ import EventKitUI
 
 private final class Compose: NSObject, MFMailComposeViewControllerDelegate, MFMessageComposeViewControllerDelegate, EKEventEditViewDelegate {
     weak var root: UIView?
+    private var printing = false
 
     func show(_ operation: String, _ args: [Any], _ reply: @escaping Modules.Reply) {
         guard let draft = ComposeDraft(operation, args) else { return reply(false, 400, "Invalid draft") }
-        guard let window = root?.window, window.windowScene?.activationState == .foregroundActive,
+        guard !printing, let root, let window = root.window, window.windowScene?.activationState == .foregroundActive,
               let parent = window.rootViewController, parent.presentedViewController == nil else {
             return reply(false, 409, "Cannot present now")
         }
@@ -93,6 +100,35 @@ private final class Compose: NSObject, MFMailComposeViewControllerDelegate, MFMe
             editor.event = event
             editor.editViewDelegate = self
             controller = editor
+        case .document(let title, let body):
+            guard UIPrintInteractionController.isPrintingAvailable else {
+                return reply(false, 503, "Printing unavailable")
+            }
+            let panel = UIPrintInteractionController.shared
+            let info = UIPrintInfo(dictionary: nil)
+            info.jobName = title
+            info.outputType = .general
+            panel.printInfo = info
+            let format = UISimpleTextPrintFormatter(text: body)
+            format.font = .systemFont(ofSize: 12)
+            format.color = .black
+            format.perPageContentInsets = UIEdgeInsets(top: 36, left: 36, bottom: 36, right: 36)
+            panel.printFormatter = format
+            printing = true
+            let done: UIPrintInteractionController.CompletionHandler = { [weak self] controller, _, _ in
+                self?.printing = false
+                controller.printFormatter = nil
+            }
+            let anchor = CGRect(x: root.bounds.midX, y: root.bounds.midY, width: 1, height: 1)
+            let shown = root.traitCollection.userInterfaceIdiom == .pad
+                ? panel.present(from: anchor, in: root, animated: true, completionHandler: done)
+                : panel.present(animated: true, completionHandler: done)
+            if !shown {
+                printing = false
+                panel.printFormatter = nil
+                return reply(false, 503, "Printing unavailable")
+            }
+            return reply(true, 200, "")
         case .web(let url):
             controller = SFSafariViewController(url: url)
         }
@@ -116,7 +152,7 @@ extension Modules {
     func installCompose(root: UIView) {
         let composer = Compose()
         composer.root = root
-        for (module, method) in [("mail", "compose"), ("sms", "compose"), ("calendar", "compose"), ("browser", "open")] {
+        for (module, method) in [("mail", "compose"), ("sms", "compose"), ("calendar", "compose"), ("browser", "open"), ("print", "text")] {
             register(module, method) { args, reply in composer.show(module + "." + method, args, reply) }
         }
     }

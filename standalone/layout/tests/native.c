@@ -87,6 +87,13 @@ int main(void) {
     BNNodeStyleSetWidth(a,20);
     BNNodeCalculateLayout(root,125,300,BNDirectionLTR);
     assert(BNNodeLayoutGetWidth(a)==20 && BNNodeLayoutGetWidth(b)==80 && BNNodeLayoutGetTop(second)==110);
+    BNNodeStyleSetDisplay(root,BNDisplayNone);
+    BNNodeCalculateLayout(root,125,300,BNDirectionLTR);
+    assert(BNNodeLayoutGetWidth(root)==0 && BNNodeLayoutGetHeight(c)==0);
+    BNNodeStyleSetDisplay(root,BNDisplayFlex);
+    BNNodeStyleSetMaxWidth(root,125);
+    BNNodeCalculateLayout(root,200,300,BNDirectionLTR);
+    assert(BNNodeLayoutGetWidth(root)==125 && BNNodeLayoutGetWidth(c)==80);
     BNNodeFreeRecursive(first);
     assert(BNNodeGetChildCount(root)==1 && BNNodeGetChild(root,0)==second);
     BNNodeCalculateLayout(root,125,300,BNDirectionLTR);

@@ -305,12 +305,16 @@ pub fn layout(s: [f32], mut w: [f32], mut f: [f32], width: f32, height: f32) -> 
         w[node*16+10] = 0.0
         w[node*16+11] = 0.0
     }
+    if s[19] == 1.0 {
+        for i in 0..count*10 { f[i] = 0.0 }
+        return 1
+    }
     for pass in 0..3 {
         for i in 0..count { intrinsic(s,mut w,mut f,count-1-i) }
         f[0] = 0.0
         f[1] = 0.0
-        f[2] = if known(s[2]) { w[0] } else { width }
-        f[3] = if known(s[3]) { w[1] } else { height }
+        f[2] = if known(s[2]) { w[0] } else { bound(s,0,0,width,width) }
+        f[3] = if known(s[3]) { w[1] } else { bound(s,0,1,height,height) }
         for i in 0..count { arrange(s,mut w,mut f,i) }
     }
     1

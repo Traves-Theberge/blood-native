@@ -1,0 +1,69 @@
+namespace layout
+
+fn index(value: f32, limit: f32) -> bool {
+    valid(value) && value <= limit && value.to_u32().to_f32() == value
+}
+
+fn dimension(value: f32, parent: f32) -> f32 {
+    if value <= -2.0 && value >= -102.0 { parent * (-value - 2.0) / 100.0 } else { value }
+}
+
+@export("bn_tree")
+pub fn tree(styles: [f32], mut scratch: [f32], mut frames: [f32], width: f32, height: f32) -> u32 {
+    let count = styles.len / 12
+    if count == 0 || count > 1000000 || styles.len % 12 != 0 || scratch.len < count * 4 || frames.len < count * 4 || !valid(width) || !valid(height) { return 0 }
+    frames[0] = 0.0
+    frames[1] = 0.0
+    frames[2] = width
+    frames[3] = height
+    let next = 1u64
+    for node in 0..count {
+        let p = node * 12
+        if node >= next || !index(styles[p], count.to_f32()) || !index(styles[p+1], count.to_f32()) { return 0 }
+        let first = styles[p].to_u64()
+        let children = styles[p+1].to_u64()
+        if children == 0 {
+            if first != 0 { return 0 }
+            continue
+        }
+        if first != next || first + children > count { return 0 }
+        next += children
+        let pad = styles[p+6]
+        let gap = styles[p+7]
+        if !valid(pad) || !valid(gap) || !index(styles[p+8], 3.0) || !index(styles[p+9], 5.0) || !index(styles[p+10], 3.0) || !index(styles[p+11], 1.0) { return 0 }
+        let dir = styles[p+8].to_u32()
+        let reverse = dir % 2
+        let row = dir >= 2
+        let justify = styles[p+9].to_u32()
+        let align = styles[p+10].to_u32()
+        let w = frames[node * 4 + 2] - 2.0 * pad
+        let h = frames[node * 4 + 3] - 2.0 * pad
+        if w < 0.0 || h < 0.0 { return 0 }
+        let main = if row { w } else { h }
+        let cross = if row { h } else { w }
+        for i in 0..children {
+            let c = (first + i) * 12
+            let x = dimension(styles[c+2], w)
+            let y = dimension(styles[c+3], h)
+            scratch[i*4] = if row { x } else { y }
+            scratch[i*4+1] = if row { y } else { x }
+            scratch[i*4+2] = styles[c+4]
+            scratch[i*4+3] = styles[c+5]
+        }
+        let result = if styles[p+11] == 1.0 {
+            wrapped(mut scratch, children, main, gap, justify, align, reverse)
+        } else {
+            solve(mut scratch, 0, children, main, cross, gap, justify, align, reverse, 0.0, true)
+        }
+        if result == 0 { return 0 }
+        for i in 0..children {
+            let dst = (first + i) * 4
+            let a = i * 4
+            frames[dst] = pad + (if row { scratch[a] } else { scratch[a+1] })
+            frames[dst+1] = pad + (if row { scratch[a+1] } else { scratch[a] })
+            frames[dst+2] = if row { scratch[a+2] } else { scratch[a+3] }
+            frames[dst+3] = if row { scratch[a+3] } else { scratch[a+2] }
+        }
+    }
+    1
+}

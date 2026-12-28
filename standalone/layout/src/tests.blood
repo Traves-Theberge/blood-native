@@ -1,0 +1,43 @@
+namespace layout
+
+test "growing reversed row stretches auto height" {
+    let items = [20.0f32, -1.0, 1.0, 0.0, 30.0, 10.0, 0.0, 0.0]
+    assert line(mut items, 100.0, 40.0, 5.0, 0, 3, 1) == 1
+    assert items[0] == 35.0 && items[2] == 65.0 && items[3] == 40.0
+    assert items[4] == 0.0 && items[7] == 10.0
+}
+
+test "reject impossible shrink without modifying earlier children" {
+    let items = [90.0f32, 22.0, 0.0, 0.0, 40.0, 20.0, 0.0, 1.0]
+    assert line(mut items, 60.0, 40.0, 0.0, 0, 0, 0) == 0
+    assert items[0] == 90.0 && items[4] == 40.0
+}
+
+test "reject incomplete records and invalid auto sizes" {
+    let partial = [40.0f32, 22.0]
+    assert line(mut partial, 80.0, 40.0, 0.0, 0, 0, 0) == 0
+    let invalid = [40.0f32, -0.5, 1.0, 0.0]
+    assert line(mut invalid, 80.0, 40.0, 0.0, 0, 0, 0) == 0
+}
+
+test "wrap keeps exact fits together and offsets the next line" {
+    let items = [40.0f32, 10.0, 0.0, 0.0, 55.0, 20.0, 0.0, 0.0, 10.0, 12.0, 0.0, 0.0]
+    assert wrap(mut items, 100.0, 50.0, 5.0, 0, 0, 0) == 1
+    assert items[4] == 45.0 && items[5] == 0.0
+    assert items[8] == 0.0 && items[9] == 25.0
+}
+
+test "nested percentages use content size and frames are parent relative" {
+    let styles = [
+        1.0f32, 1.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 3.0, 0.0,
+        2.0, 1.0, -1.0, 80.0, 0.0, 0.0, 5.0, 0.0, 2.0, 1.0, 1.0, 0.0,
+        0.0, 0.0, -52.0, 20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+    ]
+    let scratch = [0.0f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    let frames = [0.0f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    assert tree(styles, mut scratch, mut frames, 230.0, 100.0) == 1
+    assert frames[4] == 10.0 && frames[6] == 210.0
+    assert frames[8] == 55.0 && frames[9] == 30.0 && frames[10] == 100.0
+    styles[12] = 1.0
+    assert tree(styles, mut scratch, mut frames, 230.0, 100.0) == 0
+}

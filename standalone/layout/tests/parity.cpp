@@ -69,8 +69,7 @@ static bool checkTree(YGConfigRef config, const char *name, std::span<const Styl
         for (int k = 0; k < s.count; ++k) YGNodeInsertChild(node, nodes.at(s.first + k), k);
     }
     YGNodeCalculateLayout(nodes[0], width, height, YGDirectionLTR);
-    BNNodeCalculateLayout(actualNodes[0], width, height, BNDirectionLTR);
-    bool ok = true;
+    bool ok = BNNodeCalculateLayout(actualNodes[0], width, height, BNDirectionLTR) != 0;
     for (size_t i = 0; ok && i < nodes.size(); ++i) {
         auto node = nodes[i];
         const float expected[] = {YGNodeLayoutGetLeft(node), YGNodeLayoutGetTop(node),

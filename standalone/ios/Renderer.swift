@@ -543,8 +543,9 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         for node in engine.roots {
             check(node)
             let tree = build(node, in: root)
-            BNNodeCalculateLayout(tree, Float(root.bounds.width), Float(root.bounds.height), .LTR)
-            place(node)
+            if BNNodeCalculateLayout(tree, Float(root.bounds.width), Float(root.bounds.height), .LTR) != 0 {
+                place(node)
+            }
             BNNodeFreeRecursive(tree)
             boxes.removeAll(keepingCapacity: true)
         }

@@ -8,7 +8,7 @@ final class BloodLayout {
     static native void free(long root);
     static native void add(long parent,long child);
     static native void style(long node,String key,String value);
-    static native void layout(long root,float width,float height);
+    static native boolean layout(long root,float width,float height);
     static native float[] frame(long node);
     static native void measure(long node,View view);
 

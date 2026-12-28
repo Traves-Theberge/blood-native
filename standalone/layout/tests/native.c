@@ -29,6 +29,10 @@ static void constrained(void) {
     BNNodeStyleSetAlignItems(parent,BNAlignCenter);
     BNNodeCalculateLayout(parent,200,100,BNDirectionLTR);
     assert(BNNodeLayoutGetTop(a)==45 && BNNodeLayoutGetLeft(a)==165 && BNNodeLayoutGetWidth(a)==25);
+    BNNodeStyleSetPadding(a,BNEdgeHorizontal,18);
+    BNNodeStyleSetPadding(a,BNEdgeVertical,15);
+    BNNodeCalculateLayout(parent,200,100,BNDirectionLTR);
+    assert(BNNodeLayoutGetWidth(a)==36 && BNNodeLayoutGetHeight(a)==30);
     BNNodeFreeRecursive(parent);
 }
 
@@ -49,7 +53,76 @@ static void wrapped(void) {
     BNNodeFreeRecursive(parent);
 }
 
+static void absolute_ratio(void) {
+    BNNodeRef root=BNNodeNew(), child=BNNodeNew();
+    BNNodeInsertChild(root,child,0);
+    BNNodeStyleSetPositionType(child,BNPositionTypeAbsolute);
+    BNNodeStyleSetPosition(child,BNEdgeLeft,0);
+    BNNodeStyleSetPosition(child,BNEdgeRight,0);
+    BNNodeStyleSetPosition(child,BNEdgeBottom,5);
+    BNNodeStyleSetAspectRatio(child,2);
+    BNNodeCalculateLayout(root,200,180,BNDirectionLTR);
+    assert(BNNodeLayoutGetHeight(child)==100 && BNNodeLayoutGetTop(child)==75);
+    BNNodeStyleSetHeight(child,20);
+    BNNodeCalculateLayout(root,200,180,BNDirectionLTR);
+    assert(BNNodeLayoutGetHeight(child)==20 && BNNodeLayoutGetWidth(child)==200);
+    BNNodeFreeRecursive(root);
+}
+
+static void cross_constraints(void) {
+    BNNodeRef root=BNNodeNew(), a=BNNodeNew(), b=BNNodeNew();
+    BNNodeStyleSetFlexDirection(root,BNFlexDirectionRow);
+    BNNodeStyleSetFlexWrap(root,BNWrapWrap);
+    BNNodeInsertChild(root,a,0);
+    BNNodeInsertChild(root,b,1);
+    for (int i=0;i<2;i++) {
+        BNNodeRef node=BNNodeGetChild(root,i);
+        BNNodeStyleSetWidth(node,60);
+        BNNodeStyleSetHeight(node,120);
+        BNNodeStyleSetMaxHeightPercent(node,50);
+    }
+    BNNodeCalculateLayout(root,100,200,BNDirectionLTR);
+    assert(BNNodeLayoutGetHeight(a)==100 && BNNodeLayoutGetTop(b)==100);
+    BNNodeFreeRecursive(root);
+}
+
+static void auto_margin(void) {
+    BNNodeRef root=BNNodeNew(), child=BNNodeNew();
+    BNNodeInsertChild(root,child,0);
+    BNNodeStyleSetFlexDirection(root,BNFlexDirectionRow);
+    BNNodeStyleSetHeight(child,20);
+    BNNodeStyleSetWidth(child,20);
+    BNNodeStyleSetMarginAuto(child,BNEdgeTop);
+    BNNodeCalculateLayout(root,200,100,BNDirectionLTR);
+    assert(BNNodeLayoutGetTop(child)==80);
+    BNNodeStyleSetMarginAuto(child,BNEdgeBottom);
+    BNNodeCalculateLayout(root,200,100,BNDirectionLTR);
+    assert(BNNodeLayoutGetTop(child)==40);
+    BNNodeFreeRecursive(root);
+}
+
+static void percentages(void) {
+    BNNodeRef root=BNNodeNew(), parent=root;
+    for (int i=0;i<8;i++) {
+        BNNodeRef child=BNNodeNew();
+        BNNodeStyleSetWidthPercent(child,50);
+        BNNodeStyleSetHeight(child,10);
+        BNNodeInsertChild(parent,child,0);
+        parent=child;
+    }
+    assert(BNNodeCalculateLayout(root,256,100,BNDirectionLTR));
+    assert(!BNNodeCalculateLayout(root,NAN,100,BNDirectionLTR));
+    assert(BNNodeLayoutGetWidth(parent)==1);
+    assert(BNNodeCalculateLayout(root,512,100,BNDirectionLTR));
+    assert(BNNodeLayoutGetWidth(parent)==2);
+    BNNodeFreeRecursive(root);
+}
+
 int main(void) {
+    absolute_ratio();
+    cross_constraints();
+    auto_margin();
+    percentages();
     constrained();
     wrapped();
     BNNodeRef root=BNNodeNew(), first=BNNodeNew(), second=BNNodeNew(), a=BNNodeNew(), b=BNNodeNew(), c=BNNodeNew();

@@ -468,8 +468,7 @@ final class Renderer {
             for (Node n:engine.roots) {
                 long tree = build(n,root,next++);
                 try {
-                    BloodLayout.layout(tree,root.getWidth()/density,root.getHeight()/density);
-                    place(n);
+                    if (BloodLayout.layout(tree,root.getWidth()/density,root.getHeight()/density)) place(n);
                 } finally {
                     BloodLayout.free(tree);
                 }

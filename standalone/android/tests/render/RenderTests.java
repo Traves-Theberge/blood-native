@@ -40,7 +40,7 @@ final class BloodLayout {
     static void free(long root) {}
     static void add(long parent,long child) {}
     static void style(long node,String key,String value) {}
-    static void layout(long root,float width,float height) {}
+    static boolean layout(long root,float width,float height) { return true; }
     static float[] frame(long node) { return new float[]{0,0,100,100,0,0,0,0}; }
     static void measure(long node,View view) {}
 }

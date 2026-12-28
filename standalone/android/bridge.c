@@ -83,12 +83,13 @@ JNIEXPORT void JNICALL LAYOUT(measure)(JNIEnv *env, jclass cls, jlong node, jobj
     BNNodeSetMeasureFunc(n,sizeView);
 }
 
-JNIEXPORT void JNICALL LAYOUT(layout)(JNIEnv *env, jclass cls, jlong root, jfloat width, jfloat height) {
+JNIEXPORT jboolean JNICALL LAYOUT(layout)(JNIEnv *env, jclass cls, jlong root, jfloat width, jfloat height) {
     current = env;
     layoutClass = cls;
-    BNNodeCalculateLayout(NODE(root),width,height,BNDirectionLTR);
+    int success = BNNodeCalculateLayout(NODE(root),width,height,BNDirectionLTR);
     current = NULL;
     layoutClass = NULL;
+    return success ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jfloatArray JNICALL LAYOUT(frame)(JNIEnv *env, jclass cls, jlong node) {

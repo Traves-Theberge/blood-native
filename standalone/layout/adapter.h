@@ -51,7 +51,7 @@ void BNNodeInsertChild(BNNodeRef, BNNodeRef, size_t);
 void BNNodeSetContext(BNNodeRef, void *);
 void *BNNodeGetContext(BNNodeConstRef);
 void BNNodeSetMeasureFunc(BNNodeRef, BNMeasureFunc);
-void BNNodeCalculateLayout(BNNodeRef, float, float, BNDirection);
+int BNNodeCalculateLayout(BNNodeRef, float, float, BNDirection);
 float BNNodeLayoutGetLeft(BNNodeConstRef);
 float BNNodeLayoutGetTop(BNNodeConstRef);
 float BNNodeLayoutGetWidth(BNNodeConstRef);

@@ -201,15 +201,16 @@ static int measure(BNNodeRef node, float *style, float width) {
     return changed;
 }
 
-void BNNodeCalculateLayout(BNNodeRef root, float width, float height, BNDirection direction) {
-    if (!root || direction != BNDirectionLTR || root->subtreeSize > 1000000) return;
+int BNNodeCalculateLayout(BNNodeRef root, float width, float height, BNDirection direction) {
+    if (!root || direction != BNDirectionLTR || root->subtreeSize > 1000000) return 0;
+    int success = 0;
     size_t count = root->subtreeSize;
     BNNodeRef *nodes = calloc(count, sizeof(*nodes));
     float *styles = calloc(count, (StyleCount + WorkCount + FrameCount) * sizeof(float));
     if (!nodes || !styles) {
         free(nodes);
         free(styles);
-        return;
+        return 0;
     }
     float *work = styles + count * StyleCount;
     float *frames = work + count * WorkCount;
@@ -228,16 +229,21 @@ void BNNodeCalculateLayout(BNNodeRef root, float width, float height, BNDirectio
         int changed = 0;
         for (size_t i = 0; i < count; i++) {
             BNNodeRef node = nodes[i];
-            memcpy(node->frame, frames + i * FrameCount, sizeof(node->frame));
             if (!node->measure || pass + 1 == MaxMeasurePasses) continue;
-            float requested = node->frame[MeasureWidth];
+            float requested = frames[i * FrameCount + MeasureWidth];
             if (!isfinite(requested) || requested < 0) requested = -1;
             if (fabsf(requested - node->lastWidth) > 0.001f)
                 changed |= measure(node, styles + i * StyleCount, requested);
         }
-        if (!changed) break;
+        if (!changed) {
+            for (size_t i = 0; i < count; i++)
+                memcpy(nodes[i]->frame, frames + i * FrameCount, sizeof(nodes[i]->frame));
+            success = 1;
+            break;
+        }
     }
 cleanup:
     free(styles);
     free(nodes);
+    return success;
 }

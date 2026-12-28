@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood Native Docs</title>
+<meta name="description" content="Try a Blood Native app in your browser. Learn how to build it for iOS and Android with Plasma or Expo.">
+<link rel="icon" href="mark-dark.svg">
+<link rel="stylesheet" href="screen.css">
+<script type="module" src="reader.js"></script>
+</head>
+<body>
+<a class="skip" href="#intro">Skip to guide</a>
+<header>
+<button id="menu" aria-expanded="false" aria-controls="navigation">Menu</button>
+<a class="brand" href="#intro"><img src="logo-drip-dark.svg" alt="Blood Native"></a>
+<a class="github" href="https://github.com/erkamyaman/blood-native">GitHub ↗</a>
+<button id="search">Search docs <kbd>/</kbd></button>
+</header>
+<main>
+<nav id="navigation" aria-label="Guide">
+<small>Getting started</small>
+<a href="#intro" aria-current="location">Introduction</a><a href="#plasma">Plasma</a><a href="#expo">Expo</a>
+<small>Writing apps</small>
+GUIDE_LINKS
+<small>Resources</small>
+<a href="https://blood-lang.org/">Blood language ↗</a>
+<a href="https://github.com/erkamyaman/blood-native/tree/main/examples">Examples ↗</a>
+</nav>
+<article>
+<section id="intro">
+<h1>Blood Native</h1>
+<p class="lead">Write apps for <mark>iOS</mark> and <mark>Android</mark> in <a href="https://blood-lang.org/">Blood</a>. One program drives real native views on both phones.</p>
+<p>Try <strong>Tour</strong> in the browser. Tap Explore demos, open Springs and tap Jump. Switch to Counter to try a simpler app.</p>
+<div class="examples"><button data-example="tour" aria-pressed="true">Tour</button><button data-example="counter" aria-pressed="false">Counter</button></div>
+<div id="mount"></div>
+<p id="hint">Explore the app, then <a href="https://github.com/erkamyaman/blood-native/tree/main/examples/tour/src">read the Tour source ↗</a></p>
+</section>
+<section id="plasma">START</section>
+<section id="expo"><h2>Run it with Expo</h2>
+<p>Already using Expo Go? Install the <a href="https://github.com/erkamyaman/blood-native#readme">build tools</a>, then create an app and scan the QR code with your phone.</p>
+<div class="snippet"><div>sh<button data-copy>Copy</button></div><pre tabindex="0"><code>npx blood-native doctor
+npx blood-native new my-app
+cd my-app
+npx expo start</code></pre></div>
+<p>Expo Go runs your Blood app as JavaScript during development. Plasma compiles it directly for the phone.</p></section>
+GUIDE_BODY
+<a href="#intro">Back to introduction ↑</a>
+</article>
+<aside id="preview" aria-label="Interactive web preview">
+<div class="devices"><button data-device="ios" aria-pressed="true">iOS</button><button data-device="android" aria-pressed="false">Android</button><button id="reset" aria-label="Restart preview" title="Restart preview">↻</button></div>
+<div class="stage"><div class="phone" data-platform="ios"><iframe src="tour/" title="Blood Native Tour web preview" allow="camera 'none'; microphone 'none'; geolocation 'none'"></iframe><div class="status" aria-hidden="true">9:41 <span></span></div></div></div>
+<small>Web preview · Blood + Wasm</small>
+<p class="note">Phone frames show the web build. Run on a device for camera and haptics.</p></aside>
+</main>
+<dialog aria-label="Search docs"><form method="dialog"><input type="search" aria-label="Find a topic" placeholder="Find a topic" autocomplete="off"><button>Close</button></form><div id="matches"></div></dialog>
+</body></html>

@@ -37,10 +37,10 @@ private final class Words: UILabel {
         super.drawText(in: rect.inset(by: padding))
     }
 
-    func measured(_ width: Float) -> YGSize {
+    func measured(_ width: Float) -> BNSize {
         let bound = width.isFinite ? CGFloat(width) : CGFloat.greatestFiniteMagnitude
         let size = sizeThatFits(CGSize(width: bound, height: .greatestFiniteMagnitude))
-        return YGSize(width: Float(ceil(size.width)), height: Float(ceil(size.height)))
+        return BNSize(width: Float(ceil(size.width)), height: Float(ceil(size.height)))
     }
 }
 
@@ -52,47 +52,53 @@ private final class Field: UITextField {
     override func editingRect(forBounds bounds: CGRect) -> CGRect { textRect(forBounds: bounds) }
 }
 
-private func layoutStyle(_ y: YGNodeRef, _ p: Props) {
-    let alignment: [String: YGAlign] = ["flex-start": .flexStart, "center": .center, "flex-end": .flexEnd, "stretch": .stretch, "baseline": .baseline]
-    if let align = alignment[p.string("alignItems")] { YGNodeStyleSetAlignItems(y, align) }
-    if let align = alignment[p.string("alignSelf")] { YGNodeStyleSetAlignSelf(y, align) }
-    let justify: [String: YGJustify] = ["center": .center, "flex-end": .flexEnd, "space-around": .spaceAround, "space-between": .spaceBetween, "space-evenly": .spaceEvenly]
-    if let value = justify[p.string("justifyContent")] { YGNodeStyleSetJustifyContent(y, value) }
-    if p.string("display") == "none" { YGNodeStyleSetDisplay(y, .none) }
-    if p.string("flexWrap") == "wrap" { YGNodeStyleSetFlexWrap(y, .wrap) }
-    if p.string("position") == "absolute" { YGNodeStyleSetPositionType(y, .absolute) }
-    if p.string("overflow") == "scroll" { YGNodeStyleSetOverflow(y, .scroll) }
-    let directions: [String: YGFlexDirection] = ["row": .row, "row-reverse": .rowReverse, "column-reverse": .columnReverse]
-    if let dir = directions[p.string("flexDirection")] { YGNodeStyleSetFlexDirection(y, dir) }
-    let edges: [String: YGEdge] = ["": .all, "Horizontal": .horizontal, "Vertical": .vertical, "Top": .top, "Left": .left, "Bottom": .bottom, "Right": .right]
-    let sides: [String: YGEdge] = ["top": .top, "left": .left, "bottom": .bottom, "right": .right]
+private func layoutStyle(_ y: BNNodeRef, _ p: Props) {
+    let alignment: [String: BNAlign] = ["flex-start": .flexStart, "center": .center, "flex-end": .flexEnd, "stretch": .stretch, "baseline": .baseline, "space-between": .spaceBetween, "space-around": .spaceAround, "space-evenly": .spaceEvenly]
+    if let align = alignment[p.string("alignItems")] { BNNodeStyleSetAlignItems(y, align) }
+    if let align = alignment[p.string("alignSelf")] { BNNodeStyleSetAlignSelf(y, align) }
+    if let align = alignment[p.string("alignContent")] { BNNodeStyleSetAlignContent(y, align) }
+    let justify: [String: BNJustify] = ["center": .center, "flex-end": .flexEnd, "space-around": .spaceAround, "space-between": .spaceBetween, "space-evenly": .spaceEvenly]
+    if let value = justify[p.string("justifyContent")] { BNNodeStyleSetJustifyContent(y, value) }
+    if p.string("display") == "none" { BNNodeStyleSetDisplay(y, .none) }
+    if p.string("flexWrap") == "wrap" { BNNodeStyleSetFlexWrap(y, .wrap) }
+    if p.string("flexWrap") == "wrap-reverse" { BNNodeStyleSetFlexWrap(y, .wrapReverse) }
+    if p.string("position") == "absolute" { BNNodeStyleSetPositionType(y, .absolute) }
+    if p.string("overflow") == "scroll" { BNNodeStyleSetOverflow(y, .scroll) }
+    let directions: [String: BNFlexDirection] = ["row": .row, "row-reverse": .rowReverse, "column-reverse": .columnReverse]
+    if let dir = directions[p.string("flexDirection")] { BNNodeStyleSetFlexDirection(y, dir) }
+    let edges: [String: BNEdge] = ["": .all, "Horizontal": .horizontal, "Vertical": .vertical, "Top": .top, "Left": .left, "Bottom": .bottom, "Right": .right]
+    let sides: [String: BNEdge] = ["top": .top, "left": .left, "bottom": .bottom, "right": .right]
     for (key, value) in p {
+        if (value as? String) == "auto", key.hasPrefix("margin"), let edge = edges[String(key.dropFirst(6))] {
+            BNNodeStyleSetMarginAuto(y, edge)
+            continue
+        }
         let percent = (value as? String)?.last == "%"
         guard let n = percent ? Float(p.string(key).dropLast()) : (value as? NSNumber)?.floatValue else { continue }
         switch key {
-        case "flex": YGNodeStyleSetFlex(y, n)
-        case "flexGrow": YGNodeStyleSetFlexGrow(y, n)
-        case "flexShrink": YGNodeStyleSetFlexShrink(y, n)
-        case "flexBasis": YGNodeStyleSetFlexBasis(y, n)
-        case "width": (percent ? YGNodeStyleSetWidthPercent : YGNodeStyleSetWidth)(y, n)
-        case "height": (percent ? YGNodeStyleSetHeightPercent : YGNodeStyleSetHeight)(y, n)
-        case "minWidth": (percent ? YGNodeStyleSetMinWidthPercent : YGNodeStyleSetMinWidth)(y, n)
-        case "minHeight": (percent ? YGNodeStyleSetMinHeightPercent : YGNodeStyleSetMinHeight)(y, n)
-        case "maxWidth": (percent ? YGNodeStyleSetMaxWidthPercent : YGNodeStyleSetMaxWidth)(y, n)
-        case "maxHeight": (percent ? YGNodeStyleSetMaxHeightPercent : YGNodeStyleSetMaxHeight)(y, n)
-        case "gap": YGNodeStyleSetGap(y, .all, n)
-        case "rowGap": YGNodeStyleSetGap(y, .row, n)
-        case "columnGap": YGNodeStyleSetGap(y, .column, n)
-        case "aspectRatio": YGNodeStyleSetAspectRatio(y, n)
+        case "flex": BNNodeStyleSetFlex(y, n)
+        case "flexGrow": BNNodeStyleSetFlexGrow(y, n)
+        case "flexShrink": BNNodeStyleSetFlexShrink(y, n)
+        case "flexBasis": (percent ? BNNodeStyleSetFlexBasisPercent : BNNodeStyleSetFlexBasis)(y, n)
+        case "width": (percent ? BNNodeStyleSetWidthPercent : BNNodeStyleSetWidth)(y, n)
+        case "height": (percent ? BNNodeStyleSetHeightPercent : BNNodeStyleSetHeight)(y, n)
+        case "minWidth": (percent ? BNNodeStyleSetMinWidthPercent : BNNodeStyleSetMinWidth)(y, n)
+        case "minHeight": (percent ? BNNodeStyleSetMinHeightPercent : BNNodeStyleSetMinHeight)(y, n)
+        case "maxWidth": (percent ? BNNodeStyleSetMaxWidthPercent : BNNodeStyleSetMaxWidth)(y, n)
+        case "maxHeight": (percent ? BNNodeStyleSetMaxHeightPercent : BNNodeStyleSetMaxHeight)(y, n)
+        case "gap": BNNodeStyleSetGap(y, .all, n)
+        case "rowGap": BNNodeStyleSetGap(y, .row, n)
+        case "columnGap": BNNodeStyleSetGap(y, .column, n)
+        case "aspectRatio": BNNodeStyleSetAspectRatio(y, n)
         default:
             if let edge = sides[key] {
-                (percent ? YGNodeStyleSetPositionPercent : YGNodeStyleSetPosition)(y, edge, n)
+                (percent ? BNNodeStyleSetPositionPercent : BNNodeStyleSetPosition)(y, edge, n)
             } else if key.hasPrefix("padding"), let edge = edges[String(key.dropFirst(7))] {
-                (percent ? YGNodeStyleSetPaddingPercent : YGNodeStyleSetPadding)(y, edge, n)
+                (percent ? BNNodeStyleSetPaddingPercent : BNNodeStyleSetPadding)(y, edge, n)
             } else if key.hasPrefix("margin"), let edge = edges[String(key.dropFirst(6))] {
-                (percent ? YGNodeStyleSetMarginPercent : YGNodeStyleSetMargin)(y, edge, n)
+                (percent ? BNNodeStyleSetMarginPercent : BNNodeStyleSetMargin)(y, edge, n)
             } else if key.hasPrefix("border"), key.hasSuffix("Width"), let edge = edges[String(key.dropFirst(6).dropLast(5))] {
-                YGNodeStyleSetBorder(y, edge, n)
+                BNNodeStyleSetBorder(y, edge, n)
             }
         }
     }
@@ -293,7 +299,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         node.kind == "RawText" ? node.props.string("text") : node.children.map(contents).joined()
     }
 
-    private func update(_ view: UIView, _ node: Node, _ y: YGNodeRef) {
+    private func update(_ view: UIView, _ node: Node, _ y: BNNodeRef) {
         let p = node.props
         view.accessibilityIdentifier = p["testID"] as? String ?? "bn-\(node.id)"
         view.accessibilityLabel = p["accessibilityLabel"] as? String
@@ -341,9 +347,9 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
                 attributes[.baselineOffset] = (leading - label.font.lineHeight) / 2
             }
             label.attributedText = NSAttributedString(string: contents(node), attributes: attributes)
-            YGNodeSetContext(y, Unmanaged.passUnretained(label).toOpaque())
-            YGNodeSetMeasureFunc(y) { node, width, _, _, _ in
-                let text = Unmanaged<Words>.fromOpaque(YGNodeGetContext(node)!).takeUnretainedValue()
+            BNNodeSetContext(y, Unmanaged.passUnretained(label).toOpaque())
+            BNNodeSetMeasureFunc(y) { node, width, _, _, _ in
+                let text = Unmanaged<Words>.fromOpaque(BNNodeGetContext(node)!).takeUnretainedValue()
                 return text.measured(width)
             }
         case let scroll as UIScrollView:
@@ -375,8 +381,8 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             field.isEnabled = p.flag("editable", true)
         case let control as UISwitch:
             let size = control.intrinsicContentSize
-            YGNodeStyleSetWidth(y, Float(size.width))
-            YGNodeStyleSetHeight(y, Float(size.height))
+            BNNodeStyleSetWidth(y, Float(size.width))
+            BNNodeStyleSetHeight(y, Float(size.height))
             control.onTintColor = p.tint("onTintColor")
             control.isOn = p.flag("value")
             control.isEnabled = !p.flag("disabled")
@@ -390,16 +396,16 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         }
     }
 
-    private var boxes: [Int: YGNodeRef] = [:]
+    private var boxes: [Int: BNNodeRef] = [:]
 
-    private func build(_ node: Node, in parent: UIView) -> YGNodeRef {
+    private func build(_ node: Node, in parent: UIView) -> BNNodeRef {
         let id = node.id
         let view = views[id] ?? create(node)
         views[id] = view
         owners[ObjectIdentifier(view)] = id
         live[id] = node
         if view.superview !== parent { parent.addSubview(view) }
-        let y = YGNodeNew()!
+        let y = BNNodeNew()!
         boxes[id] = y
         layoutStyle(y, node.props)
         update(view, node, y)
@@ -409,13 +415,13 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             let sheet = node.props.string("stackPresentation") == "formSheet"
             if sheet {
                 let detents = node.props["sheetAllowedDetents"] as? [NSNumber]
-                YGNodeStyleSetPositionPercent(y, .top, 100 * (1 - (detents?.first?.floatValue ?? 1)))
+                BNNodeStyleSetPositionPercent(y, .top, 100 * (1 - (detents?.first?.floatValue ?? 1)))
                 view.layer.cornerRadius = 26
                 view.clipsToBounds = true
             }
             if sheet || header?.props.flag("hidden", true) == false {
                 let top = sheet ? 0 : root.safeAreaInsets.top
-                YGNodeStyleSetPadding(y, .top, Float(top + 44))
+                BNNodeStyleSetPadding(y, .top, Float(top + 44))
                 addBack(view as! Surface, node, top, sheet, header?.props.tint("color"))
             } else {
                 (view as? Surface)?.removeBack()
@@ -427,10 +433,10 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             if child.kind == "RNSScreenStackHeaderConfig" { continue }
             if child.kind == "RNSTabsScreenIOS" && child.props.string("screenKey") != selected { continue }
             let item = build(child, in: view)
-            YGNodeInsertChild(y, item, index)
+            BNNodeInsertChild(y, item, index)
             index += 1
             if child.kind == "RNSTabsScreenIOS" {
-                YGNodeStyleSetPosition(item, .bottom, Float(60 + root.safeAreaInsets.bottom))
+                BNNodeStyleSetPosition(item, .bottom, Float(60 + root.safeAreaInsets.bottom))
             }
             if !(view is UIScrollView), let part = views[child.id] {
                 view.bringSubviewToFront(part)
@@ -494,11 +500,11 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
     private func place(_ node: Node) {
         let id = node.id
         guard let y = boxes[id], let view = views[id] else { return }
-        let rect = CGRect(x: CGFloat(YGNodeLayoutGetLeft(y)), y: CGFloat(YGNodeLayoutGetTop(y)),
-                          width: CGFloat(YGNodeLayoutGetWidth(y)), height: CGFloat(YGNodeLayoutGetHeight(y)))
+        let rect = CGRect(x: CGFloat(BNNodeLayoutGetLeft(y)), y: CGFloat(BNNodeLayoutGetTop(y)),
+                          width: CGFloat(BNNodeLayoutGetWidth(y)), height: CGFloat(BNNodeLayoutGetHeight(y)))
         if let label = view as? Words {
-            label.padding = UIEdgeInsets(top: CGFloat(YGNodeLayoutGetPadding(y, .top)), left: CGFloat(YGNodeLayoutGetPadding(y, .left)),
-                                         bottom: CGFloat(YGNodeLayoutGetPadding(y, .bottom)), right: CGFloat(YGNodeLayoutGetPadding(y, .right)))
+            label.padding = UIEdgeInsets(top: CGFloat(BNNodeLayoutGetPadding(y, .top)), left: CGFloat(BNNodeLayoutGetPadding(y, .left)),
+                                         bottom: CGFloat(BNNodeLayoutGetPadding(y, .bottom)), right: CGFloat(BNNodeLayoutGetPadding(y, .right)))
         }
         view.bounds.size = rect.size
         view.center = CGPoint(x: rect.midX, y: rect.midY)
@@ -537,9 +543,9 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
         for node in engine.roots {
             check(node)
             let tree = build(node, in: root)
-            YGNodeCalculateLayout(tree, Float(root.bounds.width), Float(root.bounds.height), .LTR)
+            BNNodeCalculateLayout(tree, Float(root.bounds.width), Float(root.bounds.height), .LTR)
             place(node)
-            YGNodeFreeRecursive(tree)
+            BNNodeFreeRecursive(tree)
             boxes.removeAll(keepingCapacity: true)
         }
         for id in old.keys where live[id] == nil { discard(id) }

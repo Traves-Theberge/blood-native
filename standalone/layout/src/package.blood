@@ -1,4 +1,4 @@
 Package {
     name: "layout"
-    ffi: Ffi { symbols: ["bn_line", "bn_wrap", "bn_tree"] }
+    ffi: Ffi { symbols: ["bn_layout"] }
 }

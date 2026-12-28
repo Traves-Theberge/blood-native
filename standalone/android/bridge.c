@@ -31,71 +31,73 @@ JNIEXPORT jlong JNICALL NAME(close)(JNIEnv *env, jobject self, jlong lo, jlong h
   return bn_close((uint32_t)lo, (uint32_t)hi);
 }
 
-#include <yoga/Yoga.h>
+#include "adapter.h"
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
-#define Y(name) Java_dev_bloodnative_tour_Yoga_##name
-#define NODE(x) ((YGNodeRef)(intptr_t)(x))
+#define LAYOUT(name) Java_dev_bloodnative_tour_BloodLayout_##name
+#define NODE(x) ((BNNodeRef)(intptr_t)(x))
 
-JNIEXPORT jlong JNICALL Y(create)(JNIEnv *env, jclass cls) {
-    return (jlong)(intptr_t)YGNodeNew();
+JNIEXPORT jlong JNICALL LAYOUT(create)(JNIEnv *env, jclass cls) {
+    return (jlong)(intptr_t)BNNodeNew();
 }
 
-static void release(JNIEnv *env, YGNodeRef node) {
-    jobject view = YGNodeGetContext(node);
+static void release(JNIEnv *env, BNNodeRef node) {
+    jobject view = BNNodeGetContext(node);
     if (view) (*env)->DeleteGlobalRef(env, view);
-    for (size_t i = 0; i < YGNodeGetChildCount(node); i++)
-        release(env, YGNodeGetChild(node, i));
+    for (size_t i = 0; i < BNNodeGetChildCount(node); i++)
+        release(env, BNNodeGetChild(node, i));
 }
 
-JNIEXPORT void JNICALL Y(free)(JNIEnv *env, jclass cls, jlong root) {
+JNIEXPORT void JNICALL LAYOUT(free)(JNIEnv *env, jclass cls, jlong root) {
     release(env, NODE(root));
-    YGNodeFreeRecursive(NODE(root));
+    BNNodeFreeRecursive(NODE(root));
 }
 
-JNIEXPORT void JNICALL Y(add)(JNIEnv *env, jclass cls, jlong parent, jlong child) {
-    YGNodeInsertChild(NODE(parent), NODE(child), YGNodeGetChildCount(NODE(parent)));
+JNIEXPORT void JNICALL LAYOUT(add)(JNIEnv *env, jclass cls, jlong parent, jlong child) {
+    BNNodeInsertChild(NODE(parent), NODE(child), BNNodeGetChildCount(NODE(parent)));
 }
 
 static _Thread_local JNIEnv *current;
-static _Thread_local jclass yoga;
+static _Thread_local jclass layoutClass;
 
-static YGSize sizeView(YGNodeConstRef node, float w, YGMeasureMode wm, float h, YGMeasureMode hm) {
+static BNSize sizeView(BNNodeConstRef node, float w, BNMeasureMode wm, float h, BNMeasureMode hm) {
     JNIEnv *env = current;
-    YGSize size = {0,0};
+    BNSize size = {0,0};
     if ((*env)->ExceptionCheck(env)) return size;
-    jmethodID method = (*env)->GetStaticMethodID(env, yoga, "size", "(Landroid/view/View;FIFI)[F");
+    jmethodID method = (*env)->GetStaticMethodID(env, layoutClass, "size", "(Landroid/view/View;FIFI)[F");
     if (!method) return size;
-    jfloatArray a = (*env)->CallStaticObjectMethod(env, yoga, method, YGNodeGetContext(node), w, wm, h, hm);
+    jfloatArray a = (*env)->CallStaticObjectMethod(env, layoutClass, method, BNNodeGetContext(node), w, wm, h, hm);
     if (!a) return size;
     float pair[2];
     (*env)->GetFloatArrayRegion(env, a, 0, 2, pair);
     (*env)->DeleteLocalRef(env,a);
-    return (YGSize){pair[0],pair[1]};
+    return (BNSize){pair[0],pair[1]};
 }
 
-JNIEXPORT void JNICALL Y(measure)(JNIEnv *env, jclass cls, jlong node, jobject view) {
-    YGNodeRef n = NODE(node);
-    jobject old = YGNodeGetContext(n);
+JNIEXPORT void JNICALL LAYOUT(measure)(JNIEnv *env, jclass cls, jlong node, jobject view) {
+    BNNodeRef n = NODE(node);
+    jobject old = BNNodeGetContext(n);
     if (old) (*env)->DeleteGlobalRef(env,old);
-    YGNodeSetContext(n,(*env)->NewGlobalRef(env,view));
-    YGNodeSetMeasureFunc(n,sizeView);
+    BNNodeSetContext(n,(*env)->NewGlobalRef(env,view));
+    BNNodeSetMeasureFunc(n,sizeView);
 }
 
-JNIEXPORT void JNICALL Y(layout)(JNIEnv *env, jclass cls, jlong root, jfloat width, jfloat height) {
+JNIEXPORT void JNICALL LAYOUT(layout)(JNIEnv *env, jclass cls, jlong root, jfloat width, jfloat height) {
     current = env;
-    yoga = cls;
-    YGNodeCalculateLayout(NODE(root),width,height,YGDirectionLTR);
+    layoutClass = cls;
+    BNNodeCalculateLayout(NODE(root),width,height,BNDirectionLTR);
     current = NULL;
-    yoga = NULL;
+    layoutClass = NULL;
 }
 
-JNIEXPORT jfloatArray JNICALL Y(frame)(JNIEnv *env, jclass cls, jlong node) {
-    YGNodeRef n = NODE(node);
-    float f[] = {YGNodeLayoutGetLeft(n),YGNodeLayoutGetTop(n),YGNodeLayoutGetWidth(n),YGNodeLayoutGetHeight(n)};
-    jfloatArray a = (*env)->NewFloatArray(env,4);
-    if (a) (*env)->SetFloatArrayRegion(env,a,0,4,f);
+JNIEXPORT jfloatArray JNICALL LAYOUT(frame)(JNIEnv *env, jclass cls, jlong node) {
+    BNNodeRef n = NODE(node);
+    float f[] = {BNNodeLayoutGetLeft(n),BNNodeLayoutGetTop(n),BNNodeLayoutGetWidth(n),BNNodeLayoutGetHeight(n),
+                 BNNodeLayoutGetPadding(n,BNEdgeLeft),BNNodeLayoutGetPadding(n,BNEdgeTop),
+                 BNNodeLayoutGetPadding(n,BNEdgeRight),BNNodeLayoutGetPadding(n,BNEdgeBottom)};
+    jfloatArray a = (*env)->NewFloatArray(env,8);
+    if (a) (*env)->SetFloatArrayRegion(env,a,0,8,f);
     return a;
 }
 
@@ -104,14 +106,14 @@ static int option(const char *v,const char **items) {
     return 0;
 }
 
-static void apply(YGNodeRef n,const char *key,const char *v) {
+static void apply(BNNodeRef n,const char *key,const char *v) {
     int pct = strchr(v,'%') != NULL;
     float f = strcmp(v,"auto") ? strtof(v,NULL) : NAN;
     const char *align[] = {"auto","flex-start","center","flex-end","stretch","baseline","space-between","space-around","space-evenly",NULL};
     const char *edges[] = {"Left","Top","Right","Bottom","Start","End","Horizontal","Vertical","",NULL};
     const char *positions[] = {"left","top","right","bottom","start","end",NULL};
 #define KEY(k) (!strcmp(key,k))
-#define DIM(k,p) if (KEY(k)) { (pct ? YGNodeStyleSet##p##Percent : YGNodeStyleSet##p)(n,f); return; }
+#define DIM(k,p) if (KEY(k)) { (pct ? BNNodeStyleSet##p##Percent : BNNodeStyleSet##p)(n,f); return; }
     DIM("width",Width)
     DIM("height",Height)
     DIM("minWidth",MinWidth)
@@ -119,29 +121,35 @@ static void apply(YGNodeRef n,const char *key,const char *v) {
     DIM("maxWidth",MaxWidth)
     DIM("maxHeight",MaxHeight)
     DIM("flexBasis",FlexBasis)
-    if (KEY("flex")) YGNodeStyleSetFlex(n,f);
-    else if (KEY("flexGrow")) YGNodeStyleSetFlexGrow(n,f);
-    else if (KEY("flexShrink")) YGNodeStyleSetFlexShrink(n,f);
-    else if (KEY("aspectRatio")) YGNodeStyleSetAspectRatio(n,f);
-    else if (KEY("gap") || KEY("rowGap") || KEY("columnGap")) YGNodeStyleSetGap(n,KEY("gap") ? YGGutterAll : KEY("rowGap") ? YGGutterRow : YGGutterColumn,f);
-    else if (KEY("flexDirection")) YGNodeStyleSetFlexDirection(n,option(v,(const char*[]){"column","column-reverse","row","row-reverse",NULL}));
-    else if (KEY("flexWrap")) YGNodeStyleSetFlexWrap(n,option(v,(const char*[]){"nowrap","wrap","wrap-reverse",NULL}));
-    else if (KEY("position")) YGNodeStyleSetPositionType(n,!strcmp(v,"absolute") ? YGPositionTypeAbsolute : YGPositionTypeRelative);
-    else if (KEY("justifyContent")) YGNodeStyleSetJustifyContent(n,option(v,(const char*[]){"flex-start","center","flex-end","space-between","space-around","space-evenly",NULL}));
-    else if (KEY("alignItems")) YGNodeStyleSetAlignItems(n,option(v,align));
-    else if (KEY("alignSelf")) YGNodeStyleSetAlignSelf(n,option(v,align));
-    else if (KEY("alignContent")) YGNodeStyleSetAlignContent(n,option(v,align));
-    else if (!strncmp(key,"padding",7)) (pct ? YGNodeStyleSetPaddingPercent : YGNodeStyleSetPadding)(n,option(key+7,edges),f);
+    if (KEY("flex")) BNNodeStyleSetFlex(n,f);
+    else if (KEY("flexGrow")) BNNodeStyleSetFlexGrow(n,f);
+    else if (KEY("flexShrink")) BNNodeStyleSetFlexShrink(n,f);
+    else if (KEY("aspectRatio")) BNNodeStyleSetAspectRatio(n,f);
+    else if (KEY("gap") || KEY("rowGap") || KEY("columnGap")) BNNodeStyleSetGap(n,KEY("gap") ? BNGutterAll : KEY("rowGap") ? BNGutterRow : BNGutterColumn,f);
+    else if (KEY("flexDirection")) BNNodeStyleSetFlexDirection(n,option(v,(const char*[]){"column","column-reverse","row","row-reverse",NULL}));
+    else if (KEY("flexWrap")) BNNodeStyleSetFlexWrap(n,option(v,(const char*[]){"nowrap","wrap","wrap-reverse",NULL}));
+    else if (KEY("display")) BNNodeStyleSetDisplay(n,!strcmp(v,"none") ? BNDisplayNone : BNDisplayFlex);
+    else if (KEY("overflow")) BNNodeStyleSetOverflow(n,option(v,(const char*[]){"visible","hidden","scroll",NULL}));
+    else if (KEY("position")) BNNodeStyleSetPositionType(n,!strcmp(v,"absolute") ? BNPositionTypeAbsolute : BNPositionTypeRelative);
+    else if (KEY("justifyContent")) BNNodeStyleSetJustifyContent(n,option(v,(const char*[]){"flex-start","center","flex-end","space-between","space-around","space-evenly",NULL}));
+    else if (KEY("alignItems")) BNNodeStyleSetAlignItems(n,option(v,align));
+    else if (KEY("alignSelf")) BNNodeStyleSetAlignSelf(n,option(v,align));
+    else if (KEY("alignContent")) BNNodeStyleSetAlignContent(n,option(v,align));
+    else if (!strncmp(key,"padding",7)) (pct ? BNNodeStyleSetPaddingPercent : BNNodeStyleSetPadding)(n,option(key+7,edges),f);
     else if (!strncmp(key,"margin",6)) {
         int edge = option(key+6,edges);
-        if (isnan(f)) YGNodeStyleSetMarginAuto(n,edge);
-        else (pct ? YGNodeStyleSetMarginPercent : YGNodeStyleSetMargin)(n,edge,f);
-    } else if (KEY("borderWidth")) YGNodeStyleSetBorder(n,YGEdgeAll,f);
+        if (isnan(f)) BNNodeStyleSetMarginAuto(n,edge);
+        else (pct ? BNNodeStyleSetMarginPercent : BNNodeStyleSetMargin)(n,edge,f);
+    } else if (KEY("borderWidth")) BNNodeStyleSetBorder(n,BNEdgeAll,f);
+    else if (KEY("borderLeftWidth")) BNNodeStyleSetBorder(n,BNEdgeLeft,f);
+    else if (KEY("borderTopWidth")) BNNodeStyleSetBorder(n,BNEdgeTop,f);
+    else if (KEY("borderRightWidth")) BNNodeStyleSetBorder(n,BNEdgeRight,f);
+    else if (KEY("borderBottomWidth")) BNNodeStyleSetBorder(n,BNEdgeBottom,f);
     else for (int i = 0; positions[i]; i++) if (KEY(positions[i]))
-        (pct ? YGNodeStyleSetPositionPercent : YGNodeStyleSetPosition)(n,i,f);
+        (pct ? BNNodeStyleSetPositionPercent : BNNodeStyleSetPosition)(n,i,f);
 }
 
-JNIEXPORT void JNICALL Y(style)(JNIEnv *env, jclass cls, jlong node, jstring key, jstring value) {
+JNIEXPORT void JNICALL LAYOUT(style)(JNIEnv *env, jclass cls, jlong node, jstring key, jstring value) {
     const char *k = (*env)->GetStringUTFChars(env,key,NULL);
     const char *v = (*env)->GetStringUTFChars(env,value,NULL);
     apply(NODE(node),k,v);

@@ -5,10 +5,7 @@
 #include <span>
 #include <vector>
 
-extern "C" uint32_t bn_line(float *, size_t, float, float, float, uint32_t, uint32_t, uint32_t);
-extern "C" uint32_t bn_wrap(float *, size_t, float, float, float, uint32_t, uint32_t, uint32_t);
-
-extern "C" uint32_t bn_tree(float *, size_t, float *, size_t, float *, size_t, float, float);
+#include "../adapter.h"
 
 struct Fixture {
     const char *name;
@@ -18,67 +15,6 @@ struct Fixture {
 static constexpr YGJustify justify[] = {YGJustifyFlexStart, YGJustifyCenter, YGJustifyFlexEnd,
                                         YGJustifySpaceBetween, YGJustifySpaceAround, YGJustifySpaceEvenly};
 static constexpr YGAlign align[] = {YGAlignFlexStart, YGAlignCenter, YGAlignFlexEnd, YGAlignStretch};
-
-static bool check(YGConfigRef config, const Fixture &fixture, YGFlexDirection direction,
-                  float gap, uint32_t j, uint32_t a, bool wrap) {
-    constexpr float length = 240, cross = 88;
-    const bool row = direction == YGFlexDirectionRow || direction == YGFlexDirectionRowReverse;
-    const bool reverse = direction == YGFlexDirectionRowReverse || direction == YGFlexDirectionColumnReverse;
-    auto root = YGNodeNewWithConfig(config);
-    YGNodeStyleSetFlexDirection(root, direction);
-    YGNodeStyleSetFlexWrap(root, wrap ? YGWrapWrap : YGWrapNoWrap);
-    YGNodeStyleSetAlignContent(root, YGAlignFlexStart);
-    YGNodeStyleSetGap(root, YGGutterAll, gap);
-    YGNodeStyleSetJustifyContent(root, justify[j]);
-    YGNodeStyleSetAlignItems(root, align[a]);
-    auto items = fixture.items;
-    for (size_t i = 0; i < items.size(); i += 4) {
-        auto child = YGNodeNewWithConfig(config);
-        (row ? YGNodeStyleSetWidth : YGNodeStyleSetHeight)(child, items[i]);
-        if (items[i + 1] >= 0)
-            (row ? YGNodeStyleSetHeight : YGNodeStyleSetWidth)(child, items[i + 1]);
-        YGNodeStyleSetFlexGrow(child, items[i + 2]);
-        YGNodeStyleSetFlexShrink(child, items[i + 3]);
-        YGNodeInsertChild(root, child, i / 4);
-    }
-    YGNodeCalculateLayout(root, row ? length : cross, row ? cross : length, YGDirectionLTR);
-    auto layout = wrap ? bn_wrap : bn_line;
-    bool ok = layout(items.data(), items.size(), length, cross, gap, j, a, reverse) == 1;
-    if (!ok) std::fprintf(stderr, "Blood refused %s\n", fixture.name);
-    for (size_t i = 0; ok && i < items.size(); i += 4) {
-        auto child = YGNodeGetChild(root, i / 4);
-        const float yoga[] = {YGNodeLayoutGetLeft(child), YGNodeLayoutGetTop(child),
-                              YGNodeLayoutGetWidth(child), YGNodeLayoutGetHeight(child)};
-        for (int k = 0; k < 4; ++k) {
-            const float expected = yoga[row ? k : (k ^ 1)];
-            const float actual = items[i + k];
-            if (!(std::abs(actual - expected) <= 0.001f)) {
-                std::fprintf(stderr, "%s %s gap=%g %s %s child=%zu field=%d Blood=%g Yoga=%g\n",
-                             fixture.name, YGFlexDirectionToString(direction), gap,
-                             YGJustifyToString(justify[j]), YGAlignToString(align[a]), i / 4, k, actual, expected);
-                ok = false;
-                break;
-            }
-        }
-    }
-    YGNodeFreeRecursive(root);
-    return ok;
-}
-
-static int compare(YGConfigRef config, std::span<const Fixture> fixtures, bool wrap) {
-    int total = 0, failures = 0;
-    for (const auto &fixture : fixtures)
-        for (auto direction : {YGFlexDirectionRow, YGFlexDirectionColumn,
-                               YGFlexDirectionRowReverse, YGFlexDirectionColumnReverse})
-            for (float gap : {0.f, 6.f, 7.5f})
-                for (uint32_t j = 0; j < std::size(justify); ++j)
-                    for (uint32_t a = 0; a < std::size(align); ++a) {
-                        ++total;
-                        if (!check(config, fixture, direction, gap, j, a, wrap)) ++failures;
-                    }
-    std::printf("Blood vs Yoga on %s lines: %d/%d matched\n", wrap ? "wrapped" : "single", total - failures, total);
-    return failures;
-}
 
 struct Style {
     int first, count;
@@ -92,13 +28,28 @@ static bool checkTree(YGConfigRef config, const char *name, std::span<const Styl
     constexpr YGFlexDirection axes[] = {YGFlexDirectionColumn, YGFlexDirectionColumnReverse,
                                         YGFlexDirectionRow, YGFlexDirectionRowReverse};
     std::vector<YGNodeRef> nodes(styles.size());
-    std::vector<float> input, scratch(styles.size() * 4), output(styles.size() * 4, NAN);
+    std::vector<BNNodeRef> actualNodes(styles.size());
+    for (auto &node : actualNodes) node = BNNodeNew();
     for (auto &node : nodes) node = YGNodeNewWithConfig(config);
     for (size_t i = 0; i < styles.size(); ++i) {
         const auto &s = styles[i];
-        input.insert(input.end(), {float(s.first), float(s.count), s.width, s.height, s.grow, s.shrink,
-                                   s.padding, s.gap, float(s.direction), float(s.justification),
-                                   float(s.alignment), float(s.wrap)});
+        auto native = actualNodes[i];
+        if (i > 0) {
+            if (s.width >= 0) BNNodeStyleSetWidth(native, s.width);
+            else if (s.width <= -2) BNNodeStyleSetWidthPercent(native, -s.width - 2);
+            if (s.height >= 0) BNNodeStyleSetHeight(native, s.height);
+            else if (s.height <= -2) BNNodeStyleSetHeightPercent(native, -s.height - 2);
+        }
+        BNNodeStyleSetFlexGrow(native, s.grow);
+        BNNodeStyleSetFlexShrink(native, s.shrink);
+        BNNodeStyleSetPadding(native, BNEdgeAll, s.padding);
+        BNNodeStyleSetGap(native, BNGutterAll, s.gap);
+        BNNodeStyleSetFlexDirection(native, BNFlexDirection(axes[s.direction]));
+        BNNodeStyleSetJustifyContent(native, BNJustify(justify[s.justification]));
+        BNNodeStyleSetAlignItems(native, BNAlign(align[s.alignment]));
+        BNNodeStyleSetFlexWrap(native, s.wrap ? BNWrapWrap : BNWrapNoWrap);
+        BNNodeStyleSetAlignContent(native, BNAlignFlexStart);
+        for (int k = 0; k < s.count; ++k) BNNodeInsertChild(native, actualNodes.at(s.first + k), k);
         auto node = nodes[i];
         if (i > 0) {
             if (s.width >= 0) YGNodeStyleSetWidth(node, s.width);
@@ -118,15 +69,17 @@ static bool checkTree(YGConfigRef config, const char *name, std::span<const Styl
         for (int k = 0; k < s.count; ++k) YGNodeInsertChild(node, nodes.at(s.first + k), k);
     }
     YGNodeCalculateLayout(nodes[0], width, height, YGDirectionLTR);
-    bool ok = bn_tree(input.data(), input.size(), scratch.data(), scratch.size(),
-                      output.data(), output.size(), width, height) == 1;
-    if (!ok) std::fprintf(stderr, "Blood refused %s at %gx%g\n", name, width, height);
+    BNNodeCalculateLayout(actualNodes[0], width, height, BNDirectionLTR);
+    bool ok = true;
     for (size_t i = 0; ok && i < nodes.size(); ++i) {
         auto node = nodes[i];
         const float expected[] = {YGNodeLayoutGetLeft(node), YGNodeLayoutGetTop(node),
                                   YGNodeLayoutGetWidth(node), YGNodeLayoutGetHeight(node)};
+        auto native = actualNodes[i];
+        const float output[] = {BNNodeLayoutGetLeft(native), BNNodeLayoutGetTop(native),
+                                BNNodeLayoutGetWidth(native), BNNodeLayoutGetHeight(native)};
         for (size_t k = 0; k < 4; ++k) {
-            float actual = output[i * 4 + k];
+            float actual = output[k];
             if (!(std::abs(actual - expected[k]) <= 0.001f)) {
                 std::fprintf(stderr, "%s %gx%g node=%zu field=%zu Blood=%g Yoga=%g\n",
                              name, width, height, i, k, actual, expected[k]);
@@ -135,8 +88,39 @@ static bool checkTree(YGConfigRef config, const char *name, std::span<const Styl
             }
         }
     }
+    BNNodeFreeRecursive(actualNodes[0]);
     YGNodeFreeRecursive(nodes[0]);
     return ok;
+}
+
+static bool check(YGConfigRef config, const Fixture &fixture, YGFlexDirection direction,
+                  float gap, int j, int a, bool wrap) {
+    constexpr float length = 240, cross = 88;
+    const bool row = direction == YGFlexDirectionRow || direction == YGFlexDirectionRowReverse;
+    const auto &items = fixture.items;
+    std::vector<Style> styles = {{1, int(items.size() / 4), -1, -1, 0, 0, 0, gap, int(direction), j, a, int(wrap)}};
+    for (size_t i = 0; i < items.size(); i += 4) {
+        styles.push_back({0, 0, row ? items[i] : items[i + 1], row ? items[i + 1] : items[i], items[i + 2], items[i + 3]});
+    }
+    char name[160];
+    std::snprintf(name, sizeof(name), "%s %s gap=%g %s %s", fixture.name, YGFlexDirectionToString(direction),
+                  gap, YGJustifyToString(justify[j]), YGAlignToString(align[a]));
+    return checkTree(config, name, styles, row ? length : cross, row ? cross : length);
+}
+
+static int compare(YGConfigRef config, std::span<const Fixture> fixtures, bool wrap) {
+    int total = 0, failures = 0;
+    for (const auto &fixture : fixtures)
+        for (auto direction : {YGFlexDirectionRow, YGFlexDirectionColumn,
+                               YGFlexDirectionRowReverse, YGFlexDirectionColumnReverse})
+            for (float gap : {0.f, 6.f, 7.5f})
+                for (uint32_t j = 0; j < std::size(justify); ++j)
+                    for (uint32_t a = 0; a < std::size(align); ++a) {
+                        ++total;
+                        if (!check(config, fixture, direction, gap, j, a, wrap)) ++failures;
+                    }
+    std::printf("Blood vs Yoga on %s lines: %d/%d matched\n", wrap ? "wrapped" : "single", total - failures, total);
+    return failures;
 }
 
 static int compareTrees(YGConfigRef config) {

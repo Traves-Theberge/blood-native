@@ -1,6 +1,6 @@
 # Blood Native Plasma and Expo feature coverage
 
-Blood Native Plasma builds the [Tour app](../examples/tour/src) for an Apple silicon iPhone simulator. Blood runs the app and sends operations to a Swift host. UIKit draws the views and Yoga lays them out. The host recognizes a few module names such as `ExpoCamera` so the same Blood code can run in both apps. It does not load arbitrary Expo packages.
+Blood Native Plasma builds the [Tour app](../examples/tour/src) for an Apple silicon iPhone simulator. Blood runs the app and sends operations to a Swift host. UIKit draws the views. The [Blood layout engine](../standalone/layout/README.md) computes frames for both hosts. The host recognizes a few module names such as `ExpoCamera` so the same Blood code can run in both apps. It does not load arbitrary Expo packages.
 
 The [Android host](../standalone/android/src/dev/bloodnative/tour) runs on an arm64 emulator. [Build and test both hosts](../standalone/README.md). Keep using Expo for projects that need its plugins, development client or build services.
 

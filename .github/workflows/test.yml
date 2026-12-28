@@ -30,6 +30,11 @@ jobs:
           sh "$RUNNER_TEMP/install-blood.sh" --version 0.0.23
       - name: Install a clang for WebAssembly
         run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Test Plasma layout
+        working-directory: standalone/layout
+        run: |
+          blood test
+          tests/native.sh
       - run: npm ci
       - run: node packages/blood-native/bin/blood-native.mjs doctor
       - run: npm test

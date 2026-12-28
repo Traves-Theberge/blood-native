@@ -111,3 +111,7 @@ Breaking one of these breaks the design.
 
 - A trap in a native library doesn't throw. The function returns zero and `blood_last_trap_msg()` has the reason. The host turns that into an error. In development it is shown on the phone, in release it is logged and the last screen stays.
 - Blood is young and changes without notice. Pin the version you ship with.
+
+## Plasma layout
+
+The standalone hosts share [Blood layout](../standalone/layout/README.md). The C adapter collects native styles and text measurements. Blood computes frames, and the host applies them to native views. Each target builds its own copy of the layout workspace so simultaneous Android and iOS compiles cannot invalidate each other. The Expo renderer continues to use Fabric.

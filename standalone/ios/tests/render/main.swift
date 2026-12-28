@@ -57,6 +57,29 @@ for replacement: [String: Any] in [[:], ["player": NSNull()], ["player": "invali
     precondition(layer.player == nil)
 }
 
+func checkCoverOverlay() {
+    let hero = BNNodeNew()!
+    defer { BNNodeFreeRecursive(hero) }
+    BNNodeStyleSetAlignItems(hero, .center)
+    BNNodeStyleSetJustifyContent(hero, .center)
+    let film = BNNodeNew()!
+    let drip = BNNodeNew()!
+    for (index, layer) in [film, drip].enumerated() {
+        BNNodeStyleSetWidth(layer, 320)
+        BNNodeStyleSetHeight(layer, 180)
+        BNNodeInsertChild(hero, layer, index)
+    }
+    BNNodeStyleSetPositionType(drip, .absolute)
+    BNNodeCalculateLayout(hero, 400, 700, .LTR)
+    for layer in [film, drip] {
+        precondition(BNNodeLayoutGetLeft(layer) == 40 && BNNodeLayoutGetTop(layer) == 260, "Cover layers should overlap")
+    }
+    BNNodeStyleSetPosition(drip, .top, 10)
+    BNNodeCalculateLayout(hero, 400, 700, .LTR)
+    precondition(BNNodeLayoutGetTop(drip) == 10 && BNNodeLayoutGetTop(film) == 260)
+}
+
+checkCoverOverlay()
 tap("Explore demos")
 let pages = ["LIQUID", "PULSE", "CARDS", "SPRINGS", "CONTROLS", "SHEETS", "TABS", "SCREENS", "HAPTICS", "LISTS", "FEED", "STYLE", "EVENTS", "VIDEO", "CAMERA", "PLACES"]
 for title in pages {

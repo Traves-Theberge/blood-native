@@ -231,7 +231,7 @@ final class Renderer {
         Map<String,Object> props = n.props;
         for(Map.Entry<String,Object> prop:props.entrySet()) {
             Object val = prop.getValue();
-            if (val instanceof Float || val instanceof String) Yoga.style(box,prop.getKey(),val.toString());
+            if (val instanceof Float || val instanceof String) BloodLayout.style(box,prop.getKey(),val.toString());
         }
         v.setContentDescription((String)props.get("accessibilityLabel"));
         v.setVisibility("none".equals(props.get("display")) ? View.GONE : View.VISIBLE);
@@ -304,14 +304,14 @@ final class Renderer {
                 text.setMinHeight(line);
             }
             text.setPadding(0,0,0,0);
-            Yoga.measure(box,v);
+            BloodLayout.measure(box,v);
         } else if (v instanceof Switch) {
             Switch toggle = (Switch)v;
             toggle.setChecked(Boolean.TRUE.equals(props.get("on")));
             toggle.setEnabled(!Boolean.FALSE.equals(props.get("enabled")));
             toggle.setTrackTintList(android.content.res.ColorStateList.valueOf(num(n,"trackTintColor",0xff777777)));
             toggle.setThumbTintList(android.content.res.ColorStateList.valueOf(num(n,"thumbTintColor",Color.WHITE)));
-            Yoga.measure(box,v);
+            BloodLayout.measure(box,v);
         } else if (v instanceof CameraView) {
             ((CameraView)v).failure = () -> send(n,"topMountError");
             ((CameraView)v).onCode = code -> send(n,"topBarcodeScanned","type","qr","data",code);
@@ -344,7 +344,7 @@ final class Renderer {
             int following = parent.getChildCount() - index - 1;
             for (int i = 0; i < following; i++) parent.getChildAt(index).bringToFront();
         }
-        long box = Yoga.create();
+        long box = BloodLayout.create();
         boxes.put(n.id,box);
         update(n,view,box);
         if (!(view instanceof FrameLayout)) return box;
@@ -362,8 +362,8 @@ final class Renderer {
             boolean tab = child.kind.equals("RNSTabsScreenAndroid");
             if (tab && !str(child,"screenKey").equals(selected)) continue;
             long sub = build(child,container,next++);
-            Yoga.add(box,sub);
-            if (tab) Yoga.style(sub,"bottom",Integer.toString(56 + bottomInset()));
+            BloodLayout.add(box,sub);
+            if (tab) BloodLayout.style(sub,"bottom",Integer.toString(56 + bottomInset()));
         }
         if (visibleHeader != null) header(container,n,visibleHeader,box,sheet);
         else if (container.getTag() instanceof TextView) {
@@ -383,10 +383,10 @@ final class Renderer {
         if (sheet) {
             JSONArray stops = (JSONArray)n.props.get("sheetAllowedDetents");
             double size = stops == null ? 1 : stops.optDouble(0,1);
-            Yoga.style(box,"top",(100*(1-size))+"%");
+            BloodLayout.style(box,"top",(100*(1-size))+"%");
             container.setBackgroundColor(0xff161619);
         }
-        Yoga.style(box,"paddingTop",Float.toString(48+inset/density));
+        BloodLayout.style(box,"paddingTop",Float.toString(48+inset/density));
         if (container.getTag() == null) {
             TextView button = new TextView(root.getContext());
             button.setText(sheet ? "×" : "‹");
@@ -431,7 +431,7 @@ final class Renderer {
     private void place(Node n) {
         Long box = boxes.get(n.id);
         if (box == null) return;
-        float[] f = Yoga.frame(box);
+        float[] f = BloodLayout.frame(box);
         View v = views.get(n.id);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(px(f[2]),px(f[3]));
         p.leftMargin = px(f[0]);
@@ -440,8 +440,7 @@ final class Renderer {
         if (old.width != p.width || old.height != p.height || old.leftMargin != p.leftMargin || old.topMargin != p.topMargin)
             v.setLayoutParams(p);
         if (v instanceof TextView && !(v instanceof Switch)) {
-            int h = px(dp(n,"paddingHorizontal",dp(n,"padding",0))), y = px(dp(n,"paddingVertical",dp(n,"padding",0)));
-            v.setPadding(h,y,h,y);
+            v.setPadding(px(f[4]),px(f[5]),px(f[6]),px(f[7]));
         }
         if (Boolean.TRUE.equals(n.props.get("onLayout"))) {
             RectF rect = new RectF(f[0],f[1],f[0]+f[2],f[1]+f[3]);
@@ -469,10 +468,10 @@ final class Renderer {
             for (Node n:engine.roots) {
                 long tree = build(n,root,next++);
                 try {
-                    Yoga.layout(tree,root.getWidth()/density,root.getHeight()/density);
+                    BloodLayout.layout(tree,root.getWidth()/density,root.getHeight()/density);
                     place(n);
                 } finally {
-                    Yoga.free(tree);
+                    BloodLayout.free(tree);
                 }
             }
             for (int id:new ArrayList<>(views.keySet())) if (!boxes.containsKey(id)) discard(id);

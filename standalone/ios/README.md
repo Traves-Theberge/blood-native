@@ -1,6 +1,6 @@
 # Blood Native Plasma on iOS
 
-This experimental target uses the same [Tour sources](../../examples/tour/src) and [Blood runtime](../../blood/native) as Expo. It builds an arm64 simulator app with Blood 0.0.23, Xcode and Git. The first build downloads Yoga 3.2.1 and checks its commit. Node, npm, Expo, Metro and React Native are absent from this build path.
+This experimental target uses the same [Tour sources](../../examples/tour/src) and [Blood runtime](../../blood/native) as Expo. It builds an arm64 simulator app with Blood 0.0.23, Xcode and the local Blood layout package. Node, npm, Expo, Metro and React Native are absent from this build path.
 
 Boot an Apple silicon iPhone simulator running iOS 17.4 or newer. From the repository root, run
 
@@ -19,7 +19,7 @@ SIMCTL_CHILD_TOUR_PAGE=springs xcrun simctl launch --terminate-running-process b
 
 ## What runs where
 
-Blood owns state, messages, drawing, reconciliation, springs and the Liquid wave simulation. The Swift host decodes Blood operations, lays out UIKit views through Yoga and maps system calls to Apple frameworks. Liquid draws a one-dimensional wave with Core Graphics in place of the Expo demo's WebGL simulation. The SVG subset supports the Tour artwork. Native video uses AVPlayer. The remote sample needs a connection.
+Blood owns state, messages, drawing, reconciliation, springs and the Liquid wave simulation. The Swift host decodes Blood operations, applies frames from the Blood layout engine to UIKit views and maps system calls to Apple frameworks. Liquid draws a one-dimensional wave with Core Graphics in place of the Expo demo's WebGL simulation. The SVG subset supports the Tour artwork. Native video uses AVPlayer. The remote sample needs a connection.
 
 The target uses a separate bundle identifier and the bloodtour URL scheme. The Expo project's dependencies and launch commands stay unchanged. Build outputs live under .build/standalone, outside the Tour source tree.
 

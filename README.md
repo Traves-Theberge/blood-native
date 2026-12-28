@@ -22,7 +22,7 @@
 
 The default Expo workflow uses React Native’s Fabric renderer to draw native views. Expo handles app creation, hot reload and builds.
 
-**[Blood Native Plasma](standalone/README.md)** is the experimental native build and runtime included in this repository. Run the same Tour app on an iPhone simulator or Android emulator without Expo or JavaScript. Blood drives UIKit and Android Views through native hosts. [See which device APIs work](docs/STANDALONE-COVERAGE.md).
+**[Blood Native Plasma](standalone/README.md)** is the experimental native build and runtime included in this repository. Run the same Tour app on an iPhone simulator or Android emulator without Expo or JavaScript. Blood computes the layout and drives UIKit and Android Views through native hosts. Plasma builds without Yoga. [See which device APIs work](docs/STANDALONE-COVERAGE.md).
 
 [Coralogix’s ng-native](https://github.com/coralogix/ng-native) showed how Angular could render native views through React Native’s Fabric renderer. That example inspired Blood Native’s approach to rendering.
 

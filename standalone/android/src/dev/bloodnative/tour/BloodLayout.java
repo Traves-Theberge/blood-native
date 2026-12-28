@@ -3,7 +3,7 @@ package dev.bloodnative.tour;
 import android.view.View;
 import static android.view.View.MeasureSpec.*;
 
-final class Yoga {
+final class BloodLayout {
     static native long create();
     static native void free(long root);
     static native void add(long parent,long child);

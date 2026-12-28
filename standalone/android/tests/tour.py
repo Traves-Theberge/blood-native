@@ -22,14 +22,20 @@ def snapshot(name):
         raise RuntimeError('Tour lost focus at ' + name)
     (out / (name + '.png')).write_bytes(adb('exec-out', 'screencap', '-p'))
 
-def labels():
+def labels(check_controls=False):
     xml = adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
     tree = ET.fromstring(xml[:xml.index(b'</hierarchy>') + 12])
     result = {}
+    bounds = {}
     for item in tree.iter('node'):
         if item.get('package') == app and item.get('text'):
             a,b,c,d = map(int,re.findall(r'-?\d+', item.get('bounds')))
+            bounds[item.get('text')] = (b,d)
             result[item.get('text')] = (str((a+c)//2), str((b+d)//2))
+    if check_controls:
+        types = ['O+', 'A+', 'B+', 'AB+', 'O-', 'A-', 'B-', 'AB-']
+        if max(bounds[key][1] for key in types) > bounds['Show blood type'][0]:
+            raise RuntimeError('Blood type buttons overlap the switch row')
     return result
 
 def tap(point):
@@ -46,7 +52,7 @@ for page in 'LIQUID PULSE CARDS SPRINGS CONTROLS SHEETS TABS SCREENS HAPTICS LIS
     tap(menu[page])
     snapshot(page.lower())
     if page == 'CONTROLS':
-        controls = labels()
+        controls = labels(check_controls=True)
         tap(controls['A+'])
         if 'Blood type pending' in labels():
             raise RuntimeError('Blood type did not update')

@@ -1,6 +1,6 @@
 # Blood Native Plasma
 
-Run the same app on the iPhone simulator and an Android emulator. The compiler reads the app's Blood files directly. The two hosts call the same [Blood entry points](host/host.blood) and apply the resulting operations using Yoga and native views. No Node, JavaScript bundle, Metro, Expo, React Native or Gradle is needed for either build.
+Run the same app on the iPhone simulator and an Android emulator. The compiler reads the app's Blood files directly. The two hosts call the same [Blood entry points](host/host.blood) and apply the resulting operations using [Blood layout](layout/README.md) and native views. No Node, JavaScript bundle, Metro, Expo, React Native or Gradle is needed for either build.
 
 Blood Native Plasma includes the native hosts and the local `plasma` command. Both ship as source in the Blood Native repository. Existing Expo apps keep their usual entry point.
 
@@ -31,7 +31,7 @@ Open `firstapp/src/main.blood` to edit the counter and run the command again. Th
 
 ## Try Tour
 
-Use Blood 0.0.23 and Git. Both targets fetch and check the same pinned Yoga source on first build. Android downloads ZXing Core 3.5.3 from Maven Central and verifies its SHA-256 for QR decoding.
+Use Blood 0.0.23. Each target compiles the layout package from this checkout. Android downloads ZXing Core 3.5.3 from Maven Central and verifies its SHA-256 for QR decoding.
 
 * **iOS** requires Apple silicon, Xcode and a booted arm64 iPhone simulator with iOS 17.4 or later.
 * **Android** requires JDK 21, SDK platform 36, build tools 36.0.0, platform tools, the NDK (tested with 27.1.12297006), zip and an arm64 emulator. Set JAVA_HOME, ANDROID_HOME and ANDROID_NDK_HOME. Pass the emulator serial from `adb devices`.
@@ -79,7 +79,7 @@ The Android UI test requires Tour installed on an unlocked emulator at default f
 
 ## Boundaries
 
-[Tour coverage](../docs/STANDALONE-COVERAGE.md) lists the gaps. The iOS host uses Swift and UIKit. The Android host uses Java, JNI and Android Views. Both link Yoga for layout. The Liquid replacement runs a Blood wave simulation. The camera preview requires device testing. Android QR decoding passed a generated image test. A live lens and a physical QR code still need testing. Neither target implements all Expo services.
+[Tour coverage](../docs/STANDALONE-COVERAGE.md) lists the gaps. The iOS host uses Swift and UIKit. The Android host uses Java, JNI and Android Views. Blood computes view frames. Native controls measure text and handle scrolling. The Liquid replacement runs a Blood wave simulation. The camera preview requires device testing. Android QR decoding passed a generated image test. A live lens and a physical QR code still need testing. Neither target implements all Expo services.
 
 [The iOS guide](ios/README.md) describes the call protocol. Both hosts support sqlite.execute and sqlite.batch with positional bindings. On Android use one SELECT, INSERT, UPDATE, DELETE, REPLACE, CREATE, DROP or ALTER per call. Comments, explicit transaction statements, PRAGMA, CTEs and database attachments are unsupported. Device storage is local to each app.
 

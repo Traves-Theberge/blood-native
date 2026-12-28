@@ -1,0 +1,243 @@
+#include "adapter.h"
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+extern uint32_t bn_layout(float *, size_t, float *, size_t, float *, size_t, float, float);
+
+enum {
+    FirstChild, Children, Width, Height, MinWidth, MinHeight, MaxWidth, MaxHeight,
+    FlexBasis, FlexGrow, FlexShrink, Flex, AspectRatio, Direction, Justify, AlignItems,
+    AlignSelf, Wrap, Absolute, Hidden, RowGap, ColumnGap, Padding, Margin = 26,
+    Position = 30, Border = 34, MeasuredWidth = 38, MeasuredHeight, DimensionUnits,
+    EdgeUnits = 47, Scroll = 59, AlignContent, Measured = 63, StyleCount
+};
+enum { WorkCount = 16, FrameCount = 10, MeasureWidth = 8, MaxMeasurePasses = 8 };
+enum { Pad, Space, Offset, Stroke, InsetCount };
+enum { Points, Percent, Auto };
+typedef struct { float value; unsigned char unit; } Length;
+
+struct BNNode {
+    BNNodeRef parent;
+    BNNodeRef *children;
+    size_t count, capacity, subtreeSize;
+    void *context;
+    BNMeasureFunc measure;
+    float style[StyleCount], frame[FrameCount];
+    Length insets[InsetCount][BNEdgeAll + 1];
+    float gap[BNGutterAll + 1];
+    float lastWidth;
+};
+
+BNNodeRef BNNodeNew(void) {
+    BNNodeRef node = calloc(1, sizeof(*node));
+    if (!node) return NULL;
+    node->subtreeSize = 1;
+    for (int k = Width; k <= AspectRatio; k++) node->style[k] = NAN;
+    node->style[AlignItems] = BNAlignStretch;
+    node->style[AlignContent] = BNAlignFlexStart;
+    for (int k = RowGap; k <= MeasuredHeight; k++) node->style[k] = NAN;
+    for (int k = 0; k < InsetCount; k++)
+        for (int e = 0; e <= BNEdgeAll; e++) node->insets[k][e].value = NAN;
+    for (int g = 0; g <= BNGutterAll; g++) node->gap[g] = NAN;
+    return node;
+}
+
+void BNNodeFreeRecursive(BNNodeRef node) {
+    if (!node) return;
+    if (node->parent) {
+        BNNodeRef parent = node->parent;
+        size_t i = 0;
+        while (i < parent->count && parent->children[i] != node) i++;
+        if (i == parent->count) return;
+        parent->count--;
+        memmove(parent->children + i, parent->children + i + 1, (parent->count - i) * sizeof(*parent->children));
+        for (BNNodeRef n = parent; n; n = n->parent) n->subtreeSize -= node->subtreeSize;
+        node->parent = NULL;
+    }
+    while (node) {
+        if (node->count) {
+            node = node->children[--node->count];
+        } else {
+            BNNodeRef parent = node->parent;
+            free(node->children);
+            free(node);
+            node = parent;
+        }
+    }
+}
+
+size_t BNNodeGetChildCount(BNNodeConstRef node) { return node->count; }
+
+BNNodeRef BNNodeGetChild(BNNodeConstRef node, size_t i) {
+    return i < node->count ? node->children[i] : NULL;
+}
+
+void BNNodeInsertChild(BNNodeRef node, BNNodeRef child, size_t index) {
+    if (!node || !child || child->parent || index > node->count) return;
+    for (BNNodeRef n = node; n; n = n->parent)
+        if (n == child) return;
+    if (node->count == node->capacity) {
+        size_t cap = node->capacity ? node->capacity * 2 : 4;
+        if (cap <= node->capacity || cap > SIZE_MAX / sizeof(*node->children)) abort();
+        BNNodeRef *children = realloc(node->children, cap * sizeof(*children));
+        if (!children) abort();
+        node->children = children;
+        node->capacity = cap;
+    }
+    memmove(node->children + index + 1, node->children + index, (node->count - index) * sizeof(*node->children));
+    node->children[index] = child;
+    node->count++;
+    child->parent = node;
+    for (BNNodeRef n = node; n; n = n->parent) n->subtreeSize += child->subtreeSize;
+}
+
+void BNNodeSetContext(BNNodeRef node, void *context) { node->context = context; }
+void *BNNodeGetContext(BNNodeConstRef node) { return node->context; }
+void BNNodeSetMeasureFunc(BNNodeRef node, BNMeasureFunc measure) { node->measure = measure; }
+
+float BNNodeLayoutGetLeft(BNNodeConstRef node) { return node->frame[0]; }
+float BNNodeLayoutGetTop(BNNodeConstRef node) { return node->frame[1]; }
+float BNNodeLayoutGetWidth(BNNodeConstRef node) { return node->frame[2]; }
+float BNNodeLayoutGetHeight(BNNodeConstRef node) { return node->frame[3]; }
+float BNNodeLayoutGetPadding(BNNodeConstRef node, BNEdge edge) {
+    return (unsigned)edge <= BNEdgeBottom ? node->frame[4 + edge] : 0;
+}
+
+#define SETTER(name, type, key, value) \
+    void BNNodeStyleSet##name(BNNodeRef node, type v) { node->style[key] = value; }
+SETTER(FlexDirection, BNFlexDirection, Direction, v)
+SETTER(JustifyContent, BNJustify, Justify, v)
+SETTER(AlignItems, BNAlign, AlignItems, v)
+SETTER(AlignSelf, BNAlign, AlignSelf, v)
+SETTER(AlignContent, BNAlign, AlignContent, v)
+SETTER(FlexWrap, BNWrap, Wrap, v)
+SETTER(PositionType, BNPositionType, Absolute, v == BNPositionTypeAbsolute)
+SETTER(Display, BNDisplay, Hidden, v == BNDisplayNone)
+SETTER(Overflow, BNOverflow, Scroll, v == BNOverflowScroll)
+SETTER(Flex, float, Flex, v)
+SETTER(FlexGrow, float, FlexGrow, v)
+SETTER(FlexShrink, float, FlexShrink, v)
+SETTER(AspectRatio, float, AspectRatio, v)
+#undef SETTER
+
+#define DIMENSION(name) \
+    void BNNodeStyleSet##name(BNNodeRef node, float v) { \
+        node->style[name] = v; \
+        node->style[DimensionUnits + name - Width] = Points; \
+    } \
+    void BNNodeStyleSet##name##Percent(BNNodeRef node, float v) { \
+        node->style[name] = v; \
+        node->style[DimensionUnits + name - Width] = Percent; \
+    }
+DIMENSION(Width)
+DIMENSION(Height)
+DIMENSION(MinWidth)
+DIMENSION(MinHeight)
+DIMENSION(MaxWidth)
+DIMENSION(MaxHeight)
+DIMENSION(FlexBasis)
+#undef DIMENSION
+
+void BNNodeStyleSetGap(BNNodeRef node, BNGutter gutter, float value) {
+    if ((unsigned)gutter <= BNGutterAll) node->gap[gutter] = value;
+}
+
+#define INSET(name, group, units) \
+    void BNNodeStyleSet##name(BNNodeRef node, BNEdge edge, float value) { \
+        if ((unsigned)edge <= BNEdgeAll) node->insets[group][edge] = (Length){value, units}; \
+    }
+INSET(Padding, Pad, Points)
+INSET(PaddingPercent, Pad, Percent)
+INSET(Margin, Space, Points)
+INSET(MarginPercent, Space, Percent)
+INSET(Position, Offset, Points)
+INSET(PositionPercent, Offset, Percent)
+INSET(Border, Stroke, Points)
+#undef INSET
+
+void BNNodeStyleSetMarginAuto(BNNodeRef node, BNEdge edge) {
+    if ((unsigned)edge <= BNEdgeAll) node->insets[Space][edge] = (Length){0, Auto};
+}
+
+static Length resolve(const Length *values, int edge) {
+    int axis = edge % 2 ? BNEdgeVertical : BNEdgeHorizontal;
+    if (axis == BNEdgeHorizontal) {
+        int logical = edge == BNEdgeLeft ? BNEdgeStart : BNEdgeEnd;
+        if (isfinite(values[logical].value)) return values[logical];
+    }
+    if (isfinite(values[edge].value)) return values[edge];
+    if (isfinite(values[axis].value)) return values[axis];
+    return values[BNEdgeAll];
+}
+
+static void encode(BNNodeRef node, float *style, size_t first) {
+    memcpy(style, node->style, sizeof(node->style));
+    style[FirstChild] = node->count ? (float)first : 0;
+    style[Children] = (float)node->count;
+    style[RowGap] = isfinite(node->gap[BNGutterRow]) ? node->gap[BNGutterRow] : node->gap[BNGutterAll];
+    style[ColumnGap] = isfinite(node->gap[BNGutterColumn]) ? node->gap[BNGutterColumn] : node->gap[BNGutterAll];
+    for (int group = 0; group < InsetCount; group++) {
+        for (int edge = 0; edge < 4; edge++) {
+            Length length = resolve(node->insets[group], edge);
+            int k = group * 4 + edge;
+            style[Padding + k] = length.value;
+            if (group != Stroke) style[EdgeUnits + k] = length.unit;
+        }
+    }
+    style[Measured] = node->measure != NULL;
+}
+
+static int measure(BNNodeRef node, float *style, float width) {
+    BNMeasureMode mode = width < 0 ? BNMeasureModeUndefined : BNMeasureModeAtMost;
+    BNSize size = node->measure(node, width < 0 ? NAN : width, mode, NAN, BNMeasureModeUndefined);
+    node->lastWidth = width;
+    if (!isfinite(size.width) || size.width < 0) size.width = 0;
+    if (!isfinite(size.height) || size.height < 0) size.height = 0;
+    int changed = size.width != style[MeasuredWidth] || size.height != style[MeasuredHeight];
+    style[MeasuredWidth] = size.width;
+    style[MeasuredHeight] = size.height;
+    return changed;
+}
+
+void BNNodeCalculateLayout(BNNodeRef root, float width, float height, BNDirection direction) {
+    if (!root || direction != BNDirectionLTR || root->subtreeSize > 1000000) return;
+    size_t count = root->subtreeSize;
+    BNNodeRef *nodes = calloc(count, sizeof(*nodes));
+    float *styles = calloc(count, (StyleCount + WorkCount + FrameCount) * sizeof(float));
+    if (!nodes || !styles) {
+        free(nodes);
+        free(styles);
+        return;
+    }
+    float *work = styles + count * StyleCount;
+    float *frames = work + count * WorkCount;
+    nodes[0] = root;
+    size_t next = 1;
+    for (size_t i = 0; i < count; i++) {
+        BNNodeRef node = nodes[i];
+        if (!node || node->count > count - next) goto cleanup;
+        float *style = styles + i * StyleCount;
+        encode(node, style, next);
+        for (size_t k = 0; k < node->count; k++) nodes[next++] = node->children[k];
+        if (node->measure) measure(node, style, -1);
+    }
+    for (int pass = 0; pass < MaxMeasurePasses; pass++) {
+        if (!bn_layout(styles, count * StyleCount, work, count * WorkCount, frames, count * FrameCount, width, height)) break;
+        int changed = 0;
+        for (size_t i = 0; i < count; i++) {
+            BNNodeRef node = nodes[i];
+            memcpy(node->frame, frames + i * FrameCount, sizeof(node->frame));
+            if (!node->measure || pass + 1 == MaxMeasurePasses) continue;
+            float requested = node->frame[MeasureWidth];
+            if (!isfinite(requested) || requested < 0) requested = -1;
+            if (fabsf(requested - node->lastWidth) > 0.001f)
+                changed |= measure(node, styles + i * StyleCount, requested);
+        }
+        if (!changed) break;
+    }
+cleanup:
+    free(styles);
+    free(nodes);
+}

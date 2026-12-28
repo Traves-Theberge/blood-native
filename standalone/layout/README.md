@@ -1,17 +1,23 @@
-# Plasma layout experiment
+# Plasma layout
 
-This standalone Blood package computes frames without linking Yoga. The iOS and Android app renderers still use Yoga. Only the comparison executable links both engines.
+The iOS and Android builds compile this Blood package alongside the app. UIKit and Android Views measure text, draw controls and handle scrolling. Blood sizes and places each view. Expo still uses Fabric and its own layout engine.
 
-Run `blood test` here with Blood 0.0.23. Build Plasma Tour on both platforms first to populate the Yoga cache. Then run `tests/run.sh IOS_SIMULATOR_UDID ANDROID_SERIAL` with a booted arm64 simulator and emulator. Set `PLASMA_BUILD_ROOT` to the absolute path of another checkout's .build directory to reuse its cache.
+## How a frame gets its size
 
-The checks compare frames before pixel rounding to within 0.001 points. On the iPhone 18 Pro Max simulator and Android API 36 emulator the suite matched 1,728 single lines, 1,728 wrapped layouts and 18 nested layouts on each.
+The [adapter](adapter.c) walks the view tree in breadth-first order and measures text at its natural width. [Blood](src/plasma.blood) calculates content sizes from the leaves up, then assigns frames from the root down. The adapter asks native controls to measure again at their assigned width when necessary. It stops when the measured sizes settle or after eight passes.
 
-## Buffer contract
+The native interface takes separate style, work and frame buffers. Lengths count floats. Each node uses 64 style values, 16 scratch values and 10 frame values. The first four output values are the parent-relative left, top, width and height. Next come four insets and the requested text width. The final value is reserved. A zero return means invalid input.
 
-All lengths count floats. A return value of 1 means success. Discard output on failure. Buffers must be separate.
+## Checks
 
-- `bn_line` and `bn_wrap` take groups of four values, main size, cross size, grow and shrink. They overwrite each group with main offset, cross offset, main size and cross size. Wrapped lines pack from the cross start.
-- `bn_tree` takes breadth-first records of 12 floats per node. Each record gives the first child index, child count, width, height, grow, shrink, uniform padding, gap, direction, justification, alignment and wrap flag. Leaves use zero for both child fields. Root dimensions are supplied separately. Scratch and output each require four floats per node. The output is parent-relative left, top, width and height.
-- A cross size of -1 means automatic. Tree dimensions encode percentages as -2 minus the percentage. Direction indexes column, reversed column, row and reversed row. Justification indexes start, center, end, between, around and evenly. Alignment indexes start, center, end and stretch.
+Run these commands from this directory with Blood 0.0.23.
 
-This is a constrained test API. Callers must supply measured sizes. It does not implement intrinsic text or image measurement, margins, per-edge styling, min/max constraints, absolute positioning, scroll layout, right-to-left flow or pixel snapping. Run real screen comparisons before changing either app renderer.
+```sh
+blood test
+tests/native.sh
+tests/run.sh IOS_SIMULATOR_UDID ANDROID_SERIAL
+```
+
+The native test uses Clang sanitizers and exercises the shared adapter. The last command needs Xcode, the Android NDK and two running arm64 simulators. It fetches a pinned Yoga 3.2.1 checkout as a comparison for the test executable only. Neither app downloads or links Yoga.
+
+The comparison covers single lines, wrapping and nested trees before pixel rounding, with a tolerance of 0.001 points. It does not establish full CSS compatibility. Layout is left-to-right. Baseline alignment, deep percentage chains and native font differences need additional coverage. Test the actual screens as well.

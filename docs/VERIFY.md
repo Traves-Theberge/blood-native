@@ -46,7 +46,7 @@ npx blood-native verify feed.json --platform android --out src/feed_tests.blood
 | taps | Optional list of allowed paths. Omit or leave empty to try every discovered tap. |
 | waitMs | Add a possible timer step of 1 to 5000 ms at each level. Default 0 disables waits. |
 
-Exit 0 means the expectation held within the search bounds. Exit 1 with a failed result gives you a reproducer. Exit 2 means the search hit its sequence limit or never reached the condition. Build errors also exit nonzero and print a diagnostic. A different existing file will never be overwritten.
+Exit 0 means the expectation held within the search bounds. Exit 1 with a failed result gives you a reproducer. Exit 2 means the search hit its sequence limit, never reached the condition or could not try every tap you listed. Check `missingTaps` for misspelled paths or controls that need a longer sequence. Build errors also exit nonzero and print a diagnostic. A different existing file will never be overwritten.
 
 Try the [news example](../examples/replay/verify.json) to see why order matters. Five controls simulate requests and replies. The verifier tries their orderings, including repetitions, without reading the saved trace.
 

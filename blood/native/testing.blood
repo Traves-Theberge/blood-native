@@ -953,6 +953,7 @@ pub fn verify_paths<S: std.Storable, Msg: std.Clone + std.Storable>(
     let checked = 0u64
     let matched = 0u64
     let limited = false
+    let missing = taps.clone()
     while checked < queue.len() {
         let t = Test.open_in<S, Msg>(initial(), Env { platform: goal.platform }, draw, on)
         let r = queue[checked].clone()
@@ -967,7 +968,10 @@ pub fn verify_paths<S: std.Storable, Msg: std.Clone + std.Storable>(
         if r.cursor == depth { continue }
         let next: Vec<Recorded> = []
         for path in t.taps() {
-            if taps.is_empty() || taps.contains(path) { next.push(.Tap(path.clone())) }
+            if taps.is_empty() || taps.contains(path) {
+                if !missing.is_empty() { missing.retain { key => key != path } }
+                next.push(.Tap(path.clone()))
+            }
         }
         if wait_ms > 0 { next.push(.Wait(wait_ms)) }
         for step in next {
@@ -977,5 +981,7 @@ pub fn verify_paths<S: std.Storable, Msg: std.Clone + std.Storable>(
             queue.push(move child)
         }
     }
-    if limited { "limited $checked $matched" } else { "complete $checked $matched" }
+    if limited { return "limited $checked $matched" }
+    if !missing.is_empty() { return "unreached $checked $matched ${std.json.encode(missing)}" }
+    "complete $checked $matched"
 }

@@ -30,3 +30,21 @@ test "verification discovers a lost view after a timer and skips excluded action
         assert idle == "complete 1 1"
     }
 }
+
+priv fn verify_button(_: VerifyTimer, mut v: View<VerifyEvent>) {
+    v.record_interactions()
+    v.text("title", "Ready", Style {})
+    v.button("open", "Open", .Fire, Style {})
+}
+
+test "verification reports requested taps that never ran" {
+    for platform in [Platform.Ios, .Android] {
+        let goal = TraceGoal { path: "title", text: "Ready", platform }
+        let missing = verify_paths<VerifyTimer, VerifyEvent>(verify_initial, verify_button, verify_fire, goal, 1, 8, 0, ["open", "back"])
+        assert missing == "unreached 2 2 [\"back\"]"
+        let reached = verify_paths<VerifyTimer, VerifyEvent>(verify_initial, verify_button, verify_fire, goal, 1, 8, 0, ["open"])
+        assert reached == "complete 2 2"
+        let limited = verify_paths<VerifyTimer, VerifyEvent>(verify_initial, verify_button, verify_fire, goal, 1, 1, 0, ["open"])
+        assert limited == "limited 1 1"
+    }
+}

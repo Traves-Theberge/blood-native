@@ -63,9 +63,11 @@ export function verify(root, input, platform) {
     regression({ version: 1, steps: [], expect: spec.expect }, name)
     const obs = execute(context, searchSource(name, starts, platform, spec), 'bn verify paths')
     if (obs.stop !== 'Complete') throw new Error('Search failed. ' + obs.detail)
-    const match = /bn_verify_tests\.blood:\d+: (found|complete|limited) (\d+) (\d+)(?: (.+))?$/m.exec(obs.stderr)
+    const lastLine = obs.stderr.trimEnd().split('\n').at(-1)
+    const match = /^(?:src[\\/])?bn_verify_tests\.blood:\d+: (found|complete|limited|unreached) (\d+) (\d+)(?: (.+))?$/.exec(lastLine)
     if (!match) throw new Error('Missing verification report')
     const summary = { platform, checked: Number(match[2]), matched: Number(match[3]), depth: spec.depth }
+    if (match[1] === 'unreached') return { ...summary, status: 'unreached', missingTaps: JSON.parse(match[4]) }
     if (match[1] !== 'found') {
       const status = match[1] === 'limited' ? 'limited' : summary.matched ? 'passed' : 'unreached'
       return { ...summary, status }

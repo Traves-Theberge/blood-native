@@ -8,7 +8,7 @@ assert.ok(html.includes('portrait ? 1 - xRatio : yRatio'))
 assert.match(html, /function exhibit\(/)
 assert.doesNotMatch(html, /__RENDERER__|__WASM__/)
 const bytes = Buffer.from(html.match(/const bytes=Uint8Array\.from\(atob\('([^']+)'\)/)[1], 'base64')
-assert.ok(bytes.equals(readFileSync(__dirname + '/airlock.wasm')))
+assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex'), '8ad666363942db4773267d183b9c12ec6dc11fbb2f6ef12dc2409477f06a8423')
 const wasm = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports
 const n = 1024
 const stride = wasm.airlock_particle_size()

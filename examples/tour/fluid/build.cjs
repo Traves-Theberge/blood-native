@@ -3,14 +3,30 @@ const {join} = require('node:path')
 const {createHash} = require('node:crypto')
 const {stripTypeScriptTypes} = require('node:module')
 const read = name => readFileSync(join(__dirname, name))
-const wasm = read('airlock.wasm')
-if (createHash('sha256').update(wasm).digest('hex') !== '8ad666363942db4773267d183b9c12ec6dc11fbb2f6ef12dc2409477f06a8423') {
-  throw Error('Unexpected Airlock build')
+const { execFileSync } = require('node:child_process')
+const { existsSync, renameSync, unlinkSync } = require('node:fs')
+const revision = '8b1bc3813c07cb491d86aebfea9687aebc744663'
+const cache = join(__dirname, '.build')
+mkdirSync(cache, {recursive: true})
+
+function load(path, digest) {
+  const file = join(cache, digest + '.wasm')
+  const verified = data => createHash('sha256').update(data).digest('hex') === digest
+  if (existsSync(file)) {
+    const data = readFileSync(file)
+    if (verified(data)) return data
+  }
+  const url = 'https://raw.githubusercontent.com/anomalyco/blood/' + revision + '/site/' + path
+  const data = execFileSync('curl', ['-q', '--proto', '=https', '-fsS', '--max-time', '30', '--retry', '2', url])
+  if (!verified(data)) throw Error('Unexpected Blood artifact: ' + path)
+  const tmp = file + '.' + process.pid
+  writeFileSync(tmp, data, {flag: 'wx'})
+  try { renameSync(tmp, file) } finally { if (existsSync(tmp)) unlinkSync(tmp) }
+  return data
 }
-const voice = read('blood_sfx.wasm')
-if (createHash('sha256').update(voice).digest('hex') !== 'eff336fd79c0bf405e78be751fc9ea9fb724d97b426a050f1f0774118f5ba6ba') {
-  throw Error('Unexpected Blood sound build')
-}
+
+const wasm = load('wasm-bin/airlock.wasm', '8ad666363942db4773267d183b9c12ec6dc11fbb2f6ef12dc2409477f06a8423')
+const voice = load('vendor/landing-base/public/wasm/blood_sfx.wasm', 'eff336fd79c0bf405e78be751fc9ea9fb724d97b426a050f1f0774118f5ba6ba')
 const source = read('Finale.tsx.txt').toString()
 const start = source.indexOf('const width = 896')
 const end = source.indexOf('export function Finale()')
@@ -28,5 +44,5 @@ const html = read('surface.html').toString()
   .replace('__BUFFER__', () => stripTypeScriptTypes(read('drop.ts.txt').toString()))
   .replace('__WASM__', wasm.toString('base64'))
   .replace('__RENDERER__', () => mobile)
-mkdirSync(join(__dirname, '.build'), {recursive: true})
+
 writeFileSync(join(__dirname, '.build/module.js'), 'module.exports = ' + JSON.stringify(html))

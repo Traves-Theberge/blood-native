@@ -28,4 +28,6 @@ Open Liquid, tap a blob to splash it, then hold and drag to pull the fluid. The 
 
 The [upstream MIT license](fluid/LICENSE) covers the unmodified Finale source snapshot in `fluid/Finale.tsx.txt` and [airlock.wasm](https://github.com/anomalyco/blood/blob/8b1bc3813c07cb491d86aebfea9687aebc744663/site/wasm-bin/airlock.wasm). Metro extracts the renderer, embeds the binary locally and replaces the website shell with a touch surface. Tapping plays the original drop sound using Anomaly’s [sound synthesizer](https://github.com/anomalyco/blood/blob/8b1bc3813c07cb491d86aebfea9687aebc744663/site/vendor/landing-base/public/wasm/blood_sfx.wasm) and [buffer code](https://github.com/anomalyco/blood/blob/8b1bc3813c07cb491d86aebfea9687aebc744663/site/vendor/landing-base/src/landing/bloodSfx.ts) under the same MIT license. Website music and alternate colors are disabled. There are no remote script calls.
 
+The first Expo build needs curl and network access to fetch the two WebAssembly files from the pinned upstream commit. Metro checks both SHA-256 digests before caching them in `fluid/.build` and verifies them on every build. The app runs the embedded files offline. Plasma skips this step.
+
 Run `node fluid/check.cjs` to verify the binary and the splash and pull behavior. Restart Metro after changing the embed.

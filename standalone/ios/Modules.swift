@@ -199,28 +199,41 @@ final class FilmView: UIView {
         if let ended { NotificationCenter.default.removeObserver(ended) }
     }
 
+    private func clearPlayer() {
+        source = nil
+        ready = nil
+        failure = nil
+        if let ended { NotificationCenter.default.removeObserver(ended) }
+        ended = nil
+        looping = false
+        surface.player?.pause()
+        surface.player = nil
+    }
+
     func configure(props: [String: Any], send: @escaping NativeEvent) {
         self.send = send
         surface.videoGravity = props["contentFit"] as? String == "cover" ? .resizeAspectFill : .resizeAspect
-        guard let raw = props["player"] as? String, raw != source else { return }
-        source = raw
+        let next = props["player"] as? String
+        guard next != source else { return }
+        clearPlayer()
+        guard let raw = next else { return }
         guard let spec = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [Any],
               let args = spec.last as? [Any], let uri = (args.first as? [String: Any])?["uri"] as? String,
-              let url = URL(string: uri) else {
-            DispatchQueue.main.async { [weak self] in self?.send?("topMissing", [:]) }
+              let url = URL(string: uri), url.scheme != nil else {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.source == nil else { return }
+                self.send?("topMissing", [:])
+            }
             return
         }
-        if let ended { NotificationCenter.default.removeObserver(ended) }
-        ready = nil
-        failure = nil
-        looping = false
+        source = raw
         let item = AVPlayerItem(url: url)
         let player = AVPlayer(playerItem: item)
         surface.player = player
         ready = surface.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
             guard layer.isReadyForDisplay else { return }
             DispatchQueue.main.async {
-                guard let self, self.source == raw, self.ready != nil else { return }
+                guard let self, self.surface.player === player, self.ready != nil else { return }
                 self.ready = nil
                 self.send?("topFirstFrameRender", [:])
             }
@@ -228,7 +241,7 @@ final class FilmView: UIView {
         failure = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             guard item.status == .failed else { return }
             DispatchQueue.main.async {
-                guard let self, self.source == raw else { return }
+                guard let self, self.surface.player === player else { return }
                 self.send?("topMissing", [:])
             }
         }

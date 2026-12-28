@@ -1,6 +1,6 @@
 import UIKit
 
-private func tourPath(_ source: String) -> UIBezierPath? {
+func tourPath(_ source: String) -> UIBezierPath? {
     let scanner = Scanner(string: source)
     scanner.locale = Locale(identifier: "en_US_POSIX")
     scanner.charactersToBeSkipped = .whitespacesAndNewlines.union(CharacterSet(charactersIn: ","))
@@ -12,7 +12,12 @@ private func tourPath(_ source: String) -> UIBezierPath? {
         return CGFloat(x)
     }
     while !scanner.isAtEnd {
-        command = scanner.scanCharacters(from: .letters) ?? command
+        let mark = scanner.currentIndex
+        if let letter = scanner.scanCharacter(), letter.isLetter {
+            command = String(letter)
+        } else {
+            scanner.currentIndex = mark
+        }
         let start: CGPoint = path.isEmpty ? .zero : path.currentPoint
         let origin = command.lowercased() == command ? start : .zero
         func point() -> CGPoint? {

@@ -79,17 +79,28 @@ struct ImageOps {
     }
 }
 
+private final class ImageOutput {
+    var file: URL?
+    func remove() {
+        if let file { try? FileManager.default.removeItem(at: file) }
+        file = nil
+    }
+}
+
 extension Modules {
-    func installImageOps() {
-        let queue = DispatchQueue(label: "dev.bloodnative.images", qos: .userInitiated)
+    func installImageOps(cache: URL = .cachesDirectory,
+                         queue: DispatchQueue = DispatchQueue(label: "dev.bloodnative.images", qos: .userInitiated)) {
         for method in ["transform", "crop"] {
             registerCancellable("image", method) { args, finish in
                 let task = Progress(totalUnitCount: 1)
+                let output = ImageOutput()
                 queue.async {
                     if task.isCancelled { return }
                     do {
-                        let url = try ImageOps.transform(args, cache: .cachesDirectory, crop: method == "crop")
-                        defer { if task.isCancelled { try? FileManager.default.removeItem(at: url) } }
+                        let url = try ImageOps.transform(args, cache: cache, crop: method == "crop")
+                        output.file = url
+                        var complete = false
+                        defer { if !complete { output.remove() } }
                         if task.isCancelled { return }
                         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                               let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -97,13 +108,17 @@ extension Modules {
                             throw ImageOps.Failure.unreadable
                         }
                         let data = try JSONSerialization.data(withJSONObject: ["uri": url.absoluteString, "width": width, "height": height])
+                        complete = true
                         finish(true, 200, String(decoding: data, as: UTF8.self))
                     } catch ImageOps.Failure.invalid { finish(false, 400, "Expected a picker image and valid transform") }
                     catch ImageOps.Failure.tooLarge { finish(false, 413, "Image too large") }
                     catch ImageOps.Failure.unreadable { finish(false, 422, "Cannot decode image") }
                     catch { finish(false, 503, "Cannot write image") }
                 }
-                return { task.cancel() }
+                return {
+                    task.cancel()
+                    queue.async { output.remove() }
+                }
             }
         }
     }

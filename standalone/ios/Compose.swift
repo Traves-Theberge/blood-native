@@ -7,6 +7,15 @@ enum ComposeDraft {
     case web(URL)
     case document(String, String)
 
+    private static func validHost(_ host: String) -> Bool {
+        if host.contains(":") {
+            let literal = host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host
+            var address = in6_addr()
+            return inet_pton(AF_INET6, literal, &address) == 1
+        }
+        return host.range(of: #"\A[A-Za-z0-9.-]+\z"#, options: .regularExpression) != nil
+    }
+
     init?(_ operation: String, _ args: [Any]) {
         func text(_ index: Int, _ limit: Int, multiline: Bool = false) -> String? {
             guard let value = args[index] as? String, value.utf16.count <= limit,
@@ -45,7 +54,7 @@ enum ComposeDraft {
             guard let raw = text(0, 4096), raw.hasPrefix("https://"),
                   let url = URL(string: raw, encodingInvalidCharacters: false),
                   let host = url.host(percentEncoded: true), !host.isEmpty,
-                  host.range(of: #"\A[A-Za-z0-9.-]+\z"#, options: .regularExpression) != nil,
+                  Self.validHost(host),
                   url.user == nil, url.password == nil,
                   url.port == nil || (1...65535).contains(url.port!) else { return nil }
             self = .web(url)

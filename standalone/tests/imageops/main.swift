@@ -2,7 +2,11 @@ import UIKit
 
 final class Modules {
     typealias Reply = (Bool, Int, String) -> Void
-    func registerCancellable(_ name: String, _ method: String, _ call: @escaping ([Any], @escaping Reply) -> (() -> Void)?) {}
+    typealias Handler = ([Any], @escaping Reply) -> (() -> Void)?
+    var handlers: [String: Handler] = [:]
+    func registerCancellable(_ name: String, _ method: String, _ call: @escaping Handler) {
+        handlers[method] = call
+    }
 }
 
 let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -19,6 +23,24 @@ let data = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 1), format: fo
     ctx.fill(CGRect(x: 1, y: 0, width: 1, height: 1))
 }
 try data.write(to: source)
+let modules = Modules()
+let queue = DispatchQueue(label: "image-test")
+modules.installImageOps(cache: root, queue: queue)
+for method in ["transform", "crop"] {
+    var pending: URL?
+    let args: [Any] = method == "crop" ? [source.absoluteString,0,0,1,1] : [source.absoluteString,0,0,90,true]
+    let cancel = modules.handlers[method]!(args) { ok, code, body in
+        precondition(ok && code == 200)
+        let response = try! JSONSerialization.jsonObject(with: Data(body.utf8)) as! [String: Any]
+        pending = URL(string: response["uri"] as! String)
+    }!
+    queue.sync {}
+    precondition(FileManager.default.fileExists(atPath: pending!.path))
+    cancel()
+    queue.sync {}
+    precondition(!FileManager.default.fileExists(atPath: pending!.path))
+    precondition(FileManager.default.fileExists(atPath: source.path))
+}
 let result = try ImageOps.transform([source.absoluteString,0,0,90,true], cache: root)
 let image = UIImage(contentsOfFile: result.path)!.cgImage!
 precondition(image.width == 1 && image.height == 2)

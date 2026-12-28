@@ -141,12 +141,14 @@ private final class PickerHost: NSObject, UIDocumentPickerDelegate, PHPickerView
         active = controller
         controller.presentationController?.delegate = self
         presenter.present(controller, animated: true)
-        return { [weak self, weak controller] in
-            guard let self, self.batch === request else { return }
-            self.reply = nil
-            self.batch = nil
-            controller?.dismiss(animated: true)
-            self.worker.async { request.remove() }
+        return { [weak self, weak controller, worker] in
+            if let self, self.batch === request {
+                self.reply = nil
+                self.batch = nil
+                self.active = nil
+                controller?.dismiss(animated: true)
+            }
+            worker.async { request.remove() }
         }
     }
 

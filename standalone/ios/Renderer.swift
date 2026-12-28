@@ -31,7 +31,6 @@ private extension Dictionary where Key == String, Value == Any {
 }
 
 private final class Words: UILabel {
-    var leading: CGFloat = 0
     var padding = UIEdgeInsets.zero
 
     override func drawText(in rect: CGRect) {
@@ -41,9 +40,7 @@ private final class Words: UILabel {
     func measured(_ width: Float) -> YGSize {
         let bound = width.isFinite ? CGFloat(width) : CGFloat.greatestFiniteMagnitude
         let size = sizeThatFits(CGSize(width: bound, height: .greatestFiniteMagnitude))
-        let lines = max(1, (size.height / font.lineHeight).rounded())
-        let height = leading > 0 ? leading * lines : size.height
-        return YGSize(width: Float(ceil(size.width)), height: Float(ceil(height)))
+        return YGSize(width: Float(ceil(size.width)), height: Float(ceil(size.height)))
     }
 }
 
@@ -146,6 +143,15 @@ private final class TouchObserver: UIGestureRecognizer {
 
 private final class Surface: UIView {
     var back: UIButton?
+    var backGesture: UIGestureRecognizer?
+
+    func removeBack() {
+        back?.removeFromSuperview()
+        back = nil
+        if let backGesture { removeGestureRecognizer(backGesture) }
+        backGesture = nil
+    }
+
     var bar: UITabBar?
     var gradient: CAGradientLayer?
 
@@ -324,8 +330,17 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             label.textColor = p.tint("color") ?? .label
             label.numberOfLines = Int(p.number("numberOfLines"))
             label.textAlignment = p.alignment
-            label.leading = p.number("lineHeight")
-            label.attributedText = NSAttributedString(string: contents(node), attributes: [.kern: p.number("letterSpacing")])
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.alignment = label.textAlignment
+            paragraph.lineBreakMode = label.numberOfLines == 1 ? .byTruncatingTail : .byWordWrapping
+            let leading = p.number("lineHeight")
+            var attributes: [NSAttributedString.Key: Any] = [.kern: p.number("letterSpacing"), .paragraphStyle: paragraph]
+            if leading > 0 {
+                paragraph.minimumLineHeight = leading
+                paragraph.maximumLineHeight = leading
+                attributes[.baselineOffset] = (leading - label.font.lineHeight) / 2
+            }
+            label.attributedText = NSAttributedString(string: contents(node), attributes: attributes)
             YGNodeSetContext(y, Unmanaged.passUnretained(label).toOpaque())
             YGNodeSetMeasureFunc(y) { node, width, _, _, _ in
                 let text = Unmanaged<Words>.fromOpaque(YGNodeGetContext(node)!).takeUnretainedValue()
@@ -350,7 +365,12 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             field.autocorrectionType = p.flag("autoCorrect", true) ? .yes : .no
             field.placeholder = p["placeholder"] as? String
             field.returnKeyType = .done
-            field.autocapitalizationType = p.string("autoCapitalize") == "words" ? .words : .sentences
+            switch p.string("autoCapitalize") {
+            case "none": field.autocapitalizationType = .none
+            case "words": field.autocapitalizationType = .words
+            case "characters": field.autocapitalizationType = .allCharacters
+            default: field.autocapitalizationType = .sentences
+            }
             field.isSecureTextEntry = p.flag("secureTextEntry")
             field.isEnabled = p.flag("editable", true)
         case let control as UISwitch:
@@ -397,6 +417,8 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
                 let top = sheet ? 0 : root.safeAreaInsets.top
                 YGNodeStyleSetPadding(y, .top, Float(top + 44))
                 addBack(view as! Surface, node, top, sheet, header?.props.tint("color"))
+            } else {
+                (view as? Surface)?.removeBack()
             }
         }
         let selected = (node.props["navStateRequest"] as? Props)?.string("selectedScreenKey")
@@ -434,6 +456,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             (swipe as? UISwipeGestureRecognizer)?.direction = .down
             (swipe as? UIScreenEdgePanGestureRecognizer)?.edges = .left
             surface.addGestureRecognizer(swipe)
+            surface.backGesture = swipe
         }
         surface.back?.frame = CGRect(x: 6, y: top, width: 48, height: 44)
     }

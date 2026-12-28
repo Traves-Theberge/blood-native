@@ -1,4 +1,5 @@
 import UIKit
+import AVFoundation
 
 func settle() {
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
@@ -18,6 +19,10 @@ if let font = Bundle.main.url(forResource: "Anton", withExtension: "ttf") {
 }
 engine.start(root)
 settle()
+
+func nodes(_ roots: [Node]) -> [Node] {
+    roots.flatMap { [$0] + nodes($0.children) }
+}
 
 func button(_ title: String) -> UIButton? {
     descendants(root).compactMap { $0 as? UIButton }.last { $0.accessibilityLabel == title }
@@ -39,6 +44,19 @@ func dismiss(_ title: String) {
     settle()
 }
 
+precondition(tourPath("M0 0L10 0L10 10ZM20 20l5 0")?.currentPoint == CGPoint(x: 25, y: 20))
+precondition(tourPath("M0,0 5,0 5,5Z")?.bounds.size == CGSize(width: 5, height: 5))
+precondition(tourPath("M0 0Z5 5") == nil)
+let film = FilmView()
+let layer = film.layer as! AVPlayerLayer
+let source = #"[0,[{"uri":"file:///tmp/fixture.mp4"}]]"#
+for replacement: [String: Any] in [[:], ["player": NSNull()], ["player": "invalid"]] {
+    film.configure(props: ["player": source]) { _, _ in }
+    precondition(layer.player != nil)
+    film.configure(props: replacement) { _, _ in }
+    precondition(layer.player == nil)
+}
+
 tap("Explore demos")
 let pages = ["LIQUID", "PULSE", "CARDS", "SPRINGS", "CONTROLS", "SHEETS", "TABS", "SCREENS", "HAPTICS", "LISTS", "FEED", "STYLE", "EVENTS", "VIDEO", "CAMERA", "PLACES"]
 for title in pages {
@@ -53,19 +71,40 @@ for title in pages {
     case "SPRINGS": tap("Jump")
     case "CONTROLS":
         let name = descendants(root).compactMap { $0 as? UITextField }.first!
+        let field = nodes(engine.roots).first { $0.kind == "TextInput" }!
+        for (mode, expected) in [("none", UITextAutocapitalizationType.none), ("characters", .allCharacters), ("sentences", .sentences), ("words", .words)] {
+            field.props["autoCapitalize"] = mode
+            renderer.render()
+            precondition(name.autocapitalizationType == expected)
+        }
+        let label = descendants(root).compactMap { $0 as? UILabel }.first { $0.text == "Your name" }!
+        let paragraph = nodes(engine.roots).first { label.accessibilityIdentifier == "bn-\($0.id)" }!
+        let saved = paragraph.props
+        paragraph.props["lineHeight"] = 50
+        renderer.render()
+        let style = label.attributedText?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        precondition(style?.minimumLineHeight == 50 && style?.maximumLineHeight == 50)
+        precondition(abs(label.bounds.height - 50) < 1)
+        paragraph.props = saved
+        renderer.render()
         name.text = "Ada"
         name.sendActions(for: .editingChanged)
         settle()
         precondition(has("Ada") && name.text == "Ada")
         tap("AB+")
-        precondition(has("AB+") && !has("Blood type pending"))
+        let badge = descendants(root).compactMap { $0 as? UILabel }.first { $0.text == "Ada" }!.superview!
+        func badgeHas(_ text: String) -> Bool {
+            badge.subviews.contains { ($0 as? UILabel)?.text == text }
+        }
+        precondition(badgeHas("AB+") && !has("Blood type pending"))
         let toggle = descendants(root).compactMap { $0 as? UISwitch }.first!
         precondition(toggle.frame.width > 0 && toggle.superview!.bounds.contains(toggle.frame))
         toggle.isOn = false
         toggle.sendActions(for: .valueChanged)
-        precondition(!toggle.isOn)
+        settle()
+        precondition(!toggle.isOn && !badgeHas("AB+") && has("AB+"))
         tap("Reset")
-        precondition(name.text == "" && toggle.isOn && has("Your name"))
+        precondition(name.text == "" && toggle.isOn && has("Your name") && badgeHas("Blood type pending"))
     case "SHEETS":
         tap("Open the sheet")
         precondition(has("Hello"))
@@ -79,6 +118,16 @@ for title in pages {
         settle()
         precondition(!has("Add one"))
     case "SCREENS":
+        let back = button("Back")!.superview!
+        let screen = nodes(engine.roots).first { back.accessibilityIdentifier == "bn-\($0.id)" }!
+        let header = screen.children.first { $0.kind == "RNSScreenStackHeaderConfig" }!
+        let saved = header.props
+        header.props["hidden"] = true
+        renderer.render()
+        precondition(button("Back") == nil && !(back.gestureRecognizers ?? []).contains { $0 is UIScreenEdgePanGestureRecognizer })
+        header.props = saved
+        renderer.render()
+        precondition(button("Back") != nil && (back.gestureRecognizers ?? []).filter { $0 is UIScreenEdgePanGestureRecognizer }.count == 1)
         tap("Deeper")
         precondition(has("2"))
         dismiss("Back")

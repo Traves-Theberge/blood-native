@@ -40,6 +40,7 @@ jobs:
           tests/native.sh
       - run: npm ci
       - run: node packages/blood-native/bin/blood-native.mjs doctor
+      - run: npm run lint:blood
       - run: npm test
       - run: npm run test:packages
       - run: npm run check

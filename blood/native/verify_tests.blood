@@ -1,0 +1,32 @@
+namespace native
+
+struct VerifyTimer { done: bool = false }
+enum VerifyEvent { Fire }
+
+priv fn verify_initial() -> VerifyTimer { VerifyTimer {} }
+
+priv fn verify_timer(s: VerifyTimer, mut v: View<VerifyEvent>) {
+    v.record_interactions()
+    v.exclude_from_recording("skip")
+    v.button("skip", "Skip", .Fire, Style {})
+    if !s.done {
+        v.after("timer", 50.0, .Fire)
+        v.text("title", "Waiting", Style {})
+    }
+}
+
+priv fn verify_fire(mut s: VerifyTimer, move _: VerifyEvent, mut _: Cmds<VerifyEvent>) {
+    s.done = true
+}
+
+test "verification discovers a lost view after a timer and skips excluded actions" {
+    for platform in [Platform.Ios, .Android] {
+        let goal = TraceGoal { path: "title", text: "Waiting", platform }
+        let timed = verify_paths<VerifyTimer, VerifyEvent>(verify_initial, verify_timer, verify_fire, goal, 2, 8, 60, [])
+        let trace = Recorder {}
+        assert trace.record(.Wait(60))
+        assert timed == "found 2 2 ${trace.trace(goal)}"
+        let idle = verify_paths<VerifyTimer, VerifyEvent>(verify_initial, verify_timer, verify_fire, goal, 2, 8, 0, [])
+        assert idle == "complete 1 1"
+    }
+}

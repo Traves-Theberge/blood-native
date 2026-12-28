@@ -545,6 +545,8 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             let tree = build(node, in: root)
             if BNNodeCalculateLayout(tree, Float(root.bounds.width), Float(root.bounds.height), .LTR) != 0 {
                 place(node)
+            } else {
+                NSLog("Plasma layout failed for root %ld", node.id)
             }
             BNNodeFreeRecursive(tree)
             boxes.removeAll(keepingCapacity: true)

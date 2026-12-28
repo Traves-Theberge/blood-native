@@ -40,7 +40,8 @@ final class BloodLayout {
     static void free(long root) {}
     static void add(long parent,long child) {}
     static void style(long node,String key,String value) {}
-    static boolean layout(long root,float width,float height) { return true; }
+    static boolean failLayout;
+    static boolean layout(long root,float width,float height) { return !failLayout; }
     static float[] frame(long node) { return new float[]{0,0,100,100,0,0,0,0}; }
     static void measure(long node,View view) {}
 }
@@ -108,6 +109,13 @@ public final class RenderTests extends Instrumentation {
         renderer.render();
         require(box.getChildAt(1)==b && box.getChildAt(2)==a,"reorder retained cards");
         require(box.getChildAt(4)==box.getTag() && box.getTag()!=null,"restore header");
+        text.setPadding(7,8,9,10);
+        BloodLayout.failLayout = true;
+        renderer.render();
+        require(text.getPaddingLeft()==7 && text.getPaddingTop()==8 && text.getPaddingRight()==9 && text.getPaddingBottom()==10,"keep padding on failed layout");
+        BloodLayout.failLayout = false;
+        renderer.render();
+        require(text.getPaddingLeft()==0,"restore placement after layout succeeds");
         require(text.requestFocus(),"focus retained field");
         screen.children.remove(first);
         screen.children.remove(second);

@@ -303,7 +303,6 @@ final class Renderer {
                 if (line > 0) text.setLineHeight(line);
                 text.setMinHeight(line);
             }
-            text.setPadding(0,0,0,0);
             BloodLayout.measure(box,v);
         } else if (v instanceof Switch) {
             Switch toggle = (Switch)v;
@@ -469,6 +468,7 @@ final class Renderer {
                 long tree = build(n,root,next++);
                 try {
                     if (BloodLayout.layout(tree,root.getWidth()/density,root.getHeight()/density)) place(n);
+                    else android.util.Log.e("Plasma","Layout failed for root " + n.id);
                 } finally {
                     BloodLayout.free(tree);
                 }

@@ -19,7 +19,15 @@ final class BloodLayout {
 
     private static float[] size(View view,float w,int wm,float h,int hm) {
         float d = view.getResources().getDisplayMetrics().density;
-        view.measure(spec(w,wm,d),spec(h,hm,d));
-        return new float[]{view.getMeasuredWidth()/d,view.getMeasuredHeight()/d};
+        int left=view.getPaddingLeft(), top=view.getPaddingTop();
+        int right=view.getPaddingRight(), bottom=view.getPaddingBottom();
+        boolean clear = !(view instanceof android.widget.Switch) && (left|top|right|bottom)!=0;
+        if (clear) view.setPadding(0,0,0,0);
+        try {
+            view.measure(spec(w,wm,d),spec(h,hm,d));
+            return new float[]{view.getMeasuredWidth()/d,view.getMeasuredHeight()/d};
+        } finally {
+            if (clear) view.setPadding(left,top,right,bottom);
+        }
     }
 }

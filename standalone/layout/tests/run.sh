@@ -12,13 +12,14 @@ if [ ! -d "$yoga" ]; then
   mkdir -p "$out/standalone"
   git clone --quiet --depth 1 --branch v3.2.1 https://github.com/facebook/yoga.git "$yoga"
 fi
-test "$(git -C "$yoga" rev-parse HEAD)" = 042f5013152eb81c1552dec945b88f7b95ca350f
+revision=042f5013152eb81c1552dec945b88f7b95ca350f
+mkdir "$work/reference"
+git -C "$yoga" archive "$revision" yoga | tar -x -C "$work/reference"
 sources=()
 while IFS= read -r path; do
-  sources+=("$yoga/$path")
-done < <(git -C "$yoga" ls-files 'yoga/*.cpp')
-git -C "$yoga" diff --quiet HEAD -- yoga
-flags=(-std=c++20 -O2 -I"$yoga" tests/parity.cpp)
+  sources+=("$work/reference/$path")
+done < <(git -C "$yoga" ls-tree -r --name-only "$revision" yoga | grep -E '[.]cpp$')
+flags=(-std=c++20 -O2 -I"$work/reference" tests/parity.cpp)
 blood build layout --release --emit staticlib --target ios-sim-arm64 -o "$work/liblayout.a"
 xcrun --sdk iphonesimulator clang -target arm64-apple-ios17.4-simulator -O2 -c adapter.c -o "$work/ios.o"
 xcrun --sdk iphonesimulator clang++ -target arm64-apple-ios17.4-simulator "${flags[@]}" \

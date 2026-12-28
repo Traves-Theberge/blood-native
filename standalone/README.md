@@ -146,6 +146,12 @@ The Android UI test requires Tour installed on an unlocked emulator at default f
 
 Both hosts accept `speech.speak` with one string and `speech.stop` with no arguments. Success means the system queued the text. On Android, the first request starts TextToSpeech and waits up to ten seconds for initialization. Missing engines, rejected utterances and requests stopped during startup return 503. Empty text or text beyond the system length limit returns 400. The Android service tests use an injected voice so they run silently.
 
+## Rebuild on save
+
+Run `standalone/plasma watch ios examples/counter` or `standalone/plasma watch android examples/counter emulator-5580`. Change "More" in the button label and save. Watch runs the ordinary native build and relaunches the app. In-memory state resets. Use the playground below for edits that keep compatible state.
+
+Watch follows files in the app's src folder, plasma.json and plasma.name. It batches quick saves and waits for the current build to finish. If compilation fails, fix the error and save again. Stop with Ctrl+C.
+
 ## Try a change
 
 From the checkout, run `npm ci` once. With Blood 0.0.25 and the WebAssembly build tools on your path, run `standalone/plasma playground`. Open the printed loopback address. Click More in the counter, change the button label in the editor and press Command+Enter or Ctrl+Enter. The web preview reloads the compiled program and keeps compatible state. Download the last submitted source before stopping the server.

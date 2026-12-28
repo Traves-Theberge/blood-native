@@ -42,7 +42,7 @@ snapshot('cover')
 tap(labels()['Explore demos'])
 menu = labels()
 snapshot('menu')
-for page in 'LIQUID PULSE CARDS SPRINGS CONTROLS SHEETS TABS SCREENS HAPTICS LISTS FEED STYLE EVENTS VIDEO'.split():
+for page in 'LIQUID PULSE CARDS SPRINGS CONTROLS SHEETS TABS SCREENS HAPTICS LISTS FEED STYLE EVENTS VIDEO PLACES'.split():
     tap(menu[page])
     snapshot(page.lower())
     if page == 'CONTROLS':

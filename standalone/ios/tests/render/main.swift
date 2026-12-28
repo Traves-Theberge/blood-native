@@ -40,7 +40,7 @@ func dismiss(_ title: String) {
 }
 
 tap("Explore demos")
-let pages = ["LIQUID", "PULSE", "CARDS", "SPRINGS", "CONTROLS", "SHEETS", "TABS", "SCREENS", "HAPTICS", "LISTS", "FEED", "STYLE", "EVENTS", "VIDEO", "CAMERA"]
+let pages = ["LIQUID", "PULSE", "CARDS", "SPRINGS", "CONTROLS", "SHEETS", "TABS", "SCREENS", "HAPTICS", "LISTS", "FEED", "STYLE", "EVENTS", "VIDEO", "CAMERA", "PLACES"]
 for title in pages {
     precondition(button("Back") == nil)
     tap(title)
@@ -89,6 +89,7 @@ for title in pages {
         precondition(has("5000"))
     case "FEED": precondition(has("1"))
     case "STYLE": tap("Next")
+    case "PLACES": precondition(has("Drag the map. Tap a drop."))
     case "VIDEO": precondition(descendants(root).contains { $0 is FilmView })
     default: break
     }

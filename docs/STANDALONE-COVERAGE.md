@@ -93,4 +93,4 @@ bash standalone/ios/tests/modules.sh booted
 bash standalone/ios/tests/render/run.sh booted
 ```
 
-The [renderer checks](../standalone/ios/tests/render/main.swift) use simulated input across the 15 demo pages and need the libraries built by `run.sh`. The [module checks](../standalone/ios/tests/main.swift) use a test engine and exercise callbacks. Camera permission fixtures and a missing simulator camera cannot verify live capture or QR recognition.
+The [renderer checks](../standalone/ios/tests/render/main.swift) use simulated input across the 16 demo pages and need the libraries built by `run.sh`. The [module checks](../standalone/ios/tests/main.swift) use a test engine and exercise callbacks. Camera permission fixtures and a missing simulator camera cannot verify live capture or QR recognition.

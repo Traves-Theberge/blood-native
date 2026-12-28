@@ -332,7 +332,7 @@ final class Renderer: NSObject, UIScrollViewDelegate, UITextFieldDelegate, UITab
             label.textAlignment = p.alignment
             let paragraph = NSMutableParagraphStyle()
             paragraph.alignment = label.textAlignment
-            paragraph.lineBreakMode = label.numberOfLines == 1 ? .byTruncatingTail : .byWordWrapping
+            paragraph.lineBreakMode = label.numberOfLines > 0 ? .byTruncatingTail : .byWordWrapping
             let leading = p.number("lineHeight")
             var attributes: [NSAttributedString.Key: Any] = [.kern: p.number("letterSpacing"), .paragraphStyle: paragraph]
             if leading > 0 {

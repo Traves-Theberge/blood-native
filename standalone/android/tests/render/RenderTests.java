@@ -108,6 +108,12 @@ public final class RenderTests extends Instrumentation {
         renderer.render();
         require(box.getChildAt(1)==b && box.getChildAt(2)==a,"reorder retained cards");
         require(box.getChildAt(4)==box.getTag() && box.getTag()!=null,"restore header");
+        require(text.requestFocus(),"focus retained field");
+        screen.children.remove(first);
+        screen.children.remove(second);
+        screen.children.remove(1);
+        renderer.render();
+        require(box.getChildAt(0)==text && text.hasFocus(),"keep focus after removing earlier siblings");
         for (boolean horizontal:new boolean[]{false,true}) {
             engine.roots.clear();
             Node scroll = new Node(8,horizontal?"AndroidHorizontalScrollView":"ScrollView");

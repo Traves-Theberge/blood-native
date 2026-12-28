@@ -340,8 +340,9 @@ final class Renderer {
             if (parent instanceof ScrollView || parent instanceof HorizontalScrollView) parent.removeAllViews();
             parent.addView(view,index);
         } else if (parent.getChildAt(index) != view) {
-            parent.removeView(view);
-            parent.addView(view,index);
+            view.bringToFront();
+            int following = parent.getChildCount() - index - 1;
+            for (int i = 0; i < following; i++) parent.getChildAt(index).bringToFront();
         }
         long box = Yoga.create();
         boxes.put(n.id,box);

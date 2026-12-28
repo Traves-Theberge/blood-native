@@ -85,6 +85,12 @@ for title in pages {
         let style = label.attributedText?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
         precondition(style?.minimumLineHeight == 50 && style?.maximumLineHeight == 50)
         precondition(abs(label.bounds.height - 50) < 1)
+        for limit in [2, 1, 0] {
+            paragraph.props["numberOfLines"] = limit
+            renderer.render()
+            let mode = label.attributedText?.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+            precondition(mode?.lineBreakMode == (limit > 0 ? .byTruncatingTail : .byWordWrapping))
+        }
         paragraph.props = saved
         renderer.render()
         name.text = "Ada"

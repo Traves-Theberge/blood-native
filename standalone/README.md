@@ -66,6 +66,7 @@ standalone/voice/test.sh
 standalone/unlock/test.sh
 standalone/ios/tests/run.sh
 standalone/android/tests/services.sh emulator-5580
+standalone/android/tests/render/run.sh emulator-5580
 standalone/android/tests/device/run.sh emulator-5580
 standalone/ios/tests/device/run.sh
 standalone/tests/pickers/run.sh

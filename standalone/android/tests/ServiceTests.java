@@ -1,5 +1,12 @@
 package dev.bloodnative.tour;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.concurrent.FutureTask;
+import static java.nio.charset.StandardCharsets.US_ASCII;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Context;
@@ -74,7 +81,90 @@ public final class ServiceTests extends Instrumentation {
         if (!expected.equals(actual)) throw new AssertionError("Wrong response for check #" + token);
     }
 
+    private static ServerSocket local() throws Exception {
+        ServerSocket server = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
+        server.setSoTimeout(4500);
+        return server;
+    }
+
+    private static String url(ServerSocket server) {
+        return "http://127.0.0.1:" + server.getLocalPort() + "/";
+    }
+
+    private static String headers(Socket client) throws Exception {
+        client.setSoTimeout(4000);
+        BufferedReader reader = new BufferedReader(new InputStreamReader(client.getInputStream(), US_ASCII));
+        StringBuilder lines = new StringBuilder();
+        for (String line; (line = reader.readLine()) != null && !line.isEmpty();) lines.append(line).append("\n");
+        return lines.toString();
+    }
+
+    private static FutureTask<String> respondOnce(ServerSocket server, String redirect) {
+        FutureTask<String> request = new FutureTask<>(() -> {
+            try (Socket socket = server.accept()) {
+                String lines = headers(socket);
+                String response = redirect == null ? "200 OK\r\nContent-Length: 2\r\n\r\nok" :
+                    "302 Found\r\nLocation: " + redirect + "\r\nContent-Length: 0\r\n\r\n";
+                socket.getOutputStream().write(("HTTP/1.1 " + response).getBytes(US_ASCII));
+                return lines;
+            }
+        });
+        new Thread(request).start();
+        return request;
+    }
+
+    private void fetchTests() throws Exception {
+        try (ServerSocket first = local(); ServerSocket next = local()) {
+            FutureTask<String> origin = respondOnce(first, url(next));
+            FutureTask<String> destination = respondOnce(next, null);
+            JSONObject headers = new JSONObject().put("Cookie", "marker=local").put("X-Api-Key", "local-only");
+            equal(expect("http.fetch", 200, url(first), new JSONObject().put("headers", headers)), "ok");
+            if (!origin.get().contains("marker=local") || destination.get().contains("marker=local") ||
+                destination.get().contains("local-only")) throw new AssertionError("Cross-origin headers");
+
+            Socket[] clients = new Socket[4];
+            try {
+                for (int i = 0; i < clients.length; i++) {
+                    int id = 1001 + i;
+                    runOnMainSync(() -> services.call(id, "http", "fetch", new JSONArray().put(url(first))));
+                    clients[i] = first.accept();
+                    headers(clients[i]);
+                    if (i % 2 == 0)
+                        clients[i].getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\na".getBytes(US_ASCII));
+                }
+                runOnMainSync(() -> {
+                    for (int id = 1001; id <= 1004; id++) services.cancel(id);
+                });
+                FutureTask<String> healthy = respondOnce(next, null);
+                equal(expect("http.fetch", 200, url(next)), "ok");
+                healthy.get();
+                for (Socket client : clients) if (client.getInputStream().read() != -1)
+                    throw new AssertionError("Cancelled socket still open");
+            } finally {
+                for (Socket client : clients) if (client != null) client.close();
+            }
+        }
+    }
+
     private void runTests() throws Exception {
+        CameraView.Permission camera = new CameraView.Permission();
+        if (!CameraView.Permission.canAsk(false,false,false) || CameraView.Permission.canAsk(false,true,false)
+            || !CameraView.Permission.canAsk(false,true,true) || CameraView.Permission.canAsk(true,false,true)
+            || !camera.begin(90) || camera.begin(91) || camera.complete() != 90 || !camera.begin(92))
+            throw new AssertionError("Camera permission state");
+        camera.cancel(92);
+        if (camera.begin(93) || camera.complete() != 0 || !camera.begin(94) || camera.complete() != 94)
+            throw new AssertionError("Camera permission cancellation");
+        for (int sensor : new int[]{0,90,270}) for (int rotation = 0; rotation < 4; rotation++) {
+            float[] rect = {0,0, 400,0, 0,800, 200,400};
+            CameraView.preview(400,800,1280,720,sensor,rotation).mapPoints(rect);
+            double w = Math.hypot(rect[2]-rect[0],rect[3]-rect[1]);
+            double h = Math.hypot(rect[4]-rect[0],rect[5]-rect[1]);
+            if (Math.abs(w/h - (sensor == 0 ? 1280./720 : 720./1280)) > .001 ||
+                Math.abs(rect[6]-200) > .001 || Math.abs(rect[7]-400) > .001 ||
+                (rotation % 2 == 0 ? w < 399 || h < 799 : h < 399 || w < 799))
+                throw new AssertionError("Camera preview aspect, center or fill");
+        }
         String uuid = expect("crypto.randomUUID", 200);
         if (!uuid.matches("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}") || uuid.equals(expect("crypto.randomUUID", 200)))
             throw new AssertionError("Expected distinct UUID v4 values");
@@ -139,6 +229,7 @@ public final class ServiceTests extends Instrumentation {
             if (new JSONObject(expect(name, 200)).length() == 0) throw new AssertionError("Empty response for " + name);
         }
         expect("http.fetch", 0, "file:///private");
+        fetchTests();
         int sample = getTargetContext().getSystemService(android.hardware.SensorManager.class)
             .getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) == null ? 503 : 200;
         String reading = expect("sensors.acceleration", sample);
@@ -191,6 +282,8 @@ public final class ServiceTests extends Instrumentation {
         equal(row.getString(1), "?;'--");
         JSONArray change = new JSONArray().put("UPDATE notes SET value = ?").put(new JSONArray().put("changed"));
         expect("sqlite.batch", 409, new JSONArray().put(change).put(new JSONArray().put(insert).put(values)));
+        expect("sqlite.batch", 409, new JSONArray().put(change)
+            .put(new JSONArray().put("INSERT OR ROLLBACK INTO notes VALUES (?, ?, ?)").put(values)));
         expect("sqlite.batch", 400, new JSONArray());
         for (String bad : new String[]{"COMMIT", "SAVEPOINT nested", "SELECT ?1", "SELECT 1; SELECT 2",
                 "SELECT 1 -- comment", "SELECT * FROM absent", "SELECT ?"})

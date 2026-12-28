@@ -5,5 +5,6 @@ case "$platform" in
   ios|android) ;;
   *) echo "Usage: standalone/run ios|android [app-directory] [device]" >&2; exit 2 ;;
 esac
-export BLOOD_APP="$(cd "${2:-$(dirname "$0")/../examples/tour}" && pwd)"
+BLOOD_APP="$(cd "${2:-$(dirname "$0")/../examples/tour}" && pwd)"
+export BLOOD_APP
 exec "$(dirname "$0")/$platform/run.sh" "${3:-}"

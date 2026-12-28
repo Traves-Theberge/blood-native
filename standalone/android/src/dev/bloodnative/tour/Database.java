@@ -135,6 +135,7 @@ final class Database implements AutoCloseable {
     private static String transaction(SQLiteDatabase db, JSONArray commands) throws JSONException {
         JSONArray results = new JSONArray();
         db.beginTransactionNonExclusive();
+        Throwable failure = null;
         try {
             for (int i = 0; i < commands.length(); i++)
                 results.put(execute(db, commands.getJSONArray(i)));
@@ -142,8 +143,15 @@ final class Database implements AutoCloseable {
             if (body == null) throw new IllegalArgumentException();
             db.setTransactionSuccessful();
             return body;
+        } catch (Throwable error) {
+            failure = error;
+            throw error;
         } finally {
-            db.endTransaction();
+            try { db.endTransaction(); }
+            catch (RuntimeException cleanup) {
+                if (failure == null) throw cleanup;
+                failure.addSuppressed(cleanup);
+            }
         }
     }
 

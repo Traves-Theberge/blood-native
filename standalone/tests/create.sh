@@ -25,4 +25,11 @@ source "$root/standalone/identity.sh"
 test "$android_id" = dev.bloodnative.tour
 test "$ios_id" = dev.bloodnative.tour.standalone
 test "$scheme" = bloodtour
+mkdir -p "$tmp/standalone/ios"
+cp "$root"/standalone/{build,run} "$tmp/standalone/"
+printf '%s\n' '#!/bin/bash' 'exit 0' > "$tmp/standalone/ios/run.sh"
+chmod +x "$tmp/standalone/ios/run.sh"
+for entry in build run; do
+  if "$tmp/standalone/$entry" ios "$tmp/not-an-app" 2>/dev/null; then exit 1; fi
+done
 echo "Passed creation, validation, app identity and Tour defaults"

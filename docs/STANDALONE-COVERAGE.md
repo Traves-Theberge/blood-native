@@ -22,13 +22,13 @@ The baseline is [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/). The inst
 
 ## Additional bindings
 
-[Storage.swift](../standalone/ios/Storage.swift) registers `storage.set/get/load/remove`, `secure.set/get/remove`, `files.write/read/remove/list` and `clipboard.copy/read`. Use `secure` for Keychain values and `files` for plain text under a single filename. Test deletion and a missing key before relying on either. Android would need its own encrypted storage using the Android Keystore.
+[Storage.swift](../standalone/ios/Storage.swift) registers `storage.set/get/load/remove`, `secure.set/get/remove`, `files.write/read/remove/list` and `clipboard.copy/read`. Use `secure` for Keychain values and `files` for plain text under a single filename. Test deletion and a missing key before relying on either. On Android, [Services.java](../standalone/android/src/dev/bloodnative/tour/Services.java) implements `secure.set/get/remove` with AES-GCM, an Android Keystore key and encrypted values in private SharedPreferences.
 
 [Services.swift](../standalone/ios/Services.swift) adds these calls when [the app starts](../standalone/ios/App.swift).
 
 | Calls | Standalone iOS | Standalone Android | Check |
 | --- | --- | --- | --- |
-| `http.fetch`, `network.state` | URLSession text requests and one NWPathMonitor result | HTTP client and ConnectivityManager | Check 2xx, 404, invalid URL, cancellation and offline state. |
+| `http.fetch`, `network.state` | URLSession text requests and one NWPathMonitor result | HTTP client and ConnectivityManager. Redirects drop caller headers across origins and reject HTTPS downgrades and cross-origin body replays. | Check 2xx, 404, invalid URL, cancellation and offline state. |
 | `device.info`, `battery.state`, `locale.current`, `accessibility.state` | System, power, locale and accessibility snapshots | Build, BatteryManager, resources and AccessibilityManager | Change language or Reduce Motion, then call again. Handle unavailable battery data. |
 | `sensors.acceleration` | One Core Motion sample with a timeout | SensorManager | Test missing hardware, cancellation and a sample on a real phone. |
 

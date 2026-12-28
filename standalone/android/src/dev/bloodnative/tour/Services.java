@@ -442,56 +442,120 @@ final class Services implements AutoCloseable {
         main.postDelayed(sample, 2000);
     }
 
-    private void fetch(int token, JSONArray args) {
-        Future<?> task = requests.submit(() -> {
-            HttpURLConnection connection = null;
+    private static int port(URL url) {
+        return url.getPort() < 0 ? url.getDefaultPort() : url.getPort();
+    }
+
+    private static boolean sameOrigin(URL a, URL b) {
+        return a.getProtocol().equalsIgnoreCase(b.getProtocol()) &&
+            a.getHost().equalsIgnoreCase(b.getHost()) && port(a) == port(b);
+    }
+
+    private final class Fetch implements Runnable {
+        final int token;
+        final JSONArray args;
+        volatile boolean cancelled;
+        volatile HttpURLConnection active;
+        Future<?> task;
+
+        Fetch(int token, JSONArray args) {
+            this.token = token;
+            this.args = args;
+        }
+
+        void cancel() {
+            cancelled = true;
+            task.cancel(true);
+            HttpURLConnection connection = active;
+            if (connection != null) java.util.concurrent.ForkJoinPool.commonPool().execute(connection::disconnect);
+        }
+
+        private void respond(int code, String body) {
+            main.post(() -> {
+                if (!cancelled) finish(token, code, body);
+            });
+        }
+
+        @Override public void run() {
             try {
                 URL url = new URL(text(args, 0));
-                if (url.getHost().isEmpty() || !(url.getProtocol().equals("https") || url.getProtocol().equals("http"))) {
-                    finish(token, 0, "Expected HTTP or HTTPS URL");
-                    return;
-                }
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setConnectTimeout(15000);
-                connection.setReadTimeout(30000);
                 JSONObject options = args.optJSONObject(1);
-                if (options != null) {
-                    connection.setRequestMethod(options.optString("method", "GET"));
-                    JSONObject headers = options.optJSONObject("headers");
-                    if (headers != null) {
-                        Iterator<String> names = headers.keys();
-                        while (names.hasNext()) {
-                            String name = names.next();
-                            connection.setRequestProperty(name, headers.getString(name));
-                        }
+                String method = options == null ? "GET" : options.optString("method", "GET");
+                JSONObject headers = options == null ? null : options.optJSONObject("headers");
+                byte[] data = options != null && options.has("body") ? options.getString("body").getBytes(UTF_8) : null;
+                if (data != null && "GET".equals(method)) method = "POST";
+                for (int hop = 0; hop <= 10 && !cancelled; hop++) {
+                    if (url.getHost().isEmpty() || url.getUserInfo() != null ||
+                        !("https".equals(url.getProtocol()) || "http".equals(url.getProtocol()))) {
+                        respond(0, "Expected HTTP or HTTPS URL");
+                        return;
                     }
-                    if (options.has("body")) {
-                        connection.setDoOutput(true);
-                        try (OutputStream stream = connection.getOutputStream()) {
-                            stream.write(options.getString("body").getBytes(UTF_8));
+                    HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+                    active = connection;
+                    try {
+                        if (cancelled) return;
+                        connection.setInstanceFollowRedirects(false);
+                        connection.setConnectTimeout(15000);
+                        connection.setReadTimeout(30000);
+                        connection.setRequestMethod(method);
+                        if (headers != null) {
+                            Iterator<String> names = headers.keys();
+                            while (names.hasNext()) {
+                                String name = names.next();
+                                connection.setRequestProperty(name, headers.getString(name));
+                            }
                         }
+                        if (cancelled) return;
+                        if (data != null) {
+                            connection.setDoOutput(true);
+                            try (OutputStream stream = connection.getOutputStream()) { stream.write(data); }
+                        }
+                        int status = connection.getResponseCode();
+                        String location = connection.getHeaderField("Location");
+                        if (location != null && (status == 301 || status == 302 || status == 303 || status == 307 || status == 308)) {
+                            URL next = new URL(url, location);
+                            if ((status == 303 && !"HEAD".equals(method)) ||
+                                ((status == 301 || status == 302) && "POST".equals(method))) {
+                                method = "GET";
+                                data = null;
+                            }
+                            if (!sameOrigin(url, next)) {
+                                if (data != null || ("https".equals(url.getProtocol()) && !"https".equals(next.getProtocol())))
+                                    throw new IOException("Unsafe redirect");
+                                headers = null;
+                            }
+                            url = next;
+                            continue;
+                        }
+                        InputStream source = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+                        ByteArrayOutputStream body = new ByteArrayOutputStream();
+                        if (source != null) {
+                            try (InputStream stream = source) {
+                                byte[] buffer = new byte[8192];
+                                for (int n; (n = stream.read(buffer)) != -1;) {
+                                    if (cancelled) return;
+                                    if (body.size() + n > 8388608) throw new IOException("Response too large");
+                                    body.write(buffer, 0, n);
+                                }
+                            }
+                        }
+                        respond(status, body.toString("UTF-8"));
+                        return;
+                    } finally {
+                        active = null;
+                        connection.disconnect();
                     }
                 }
-                int status = connection.getResponseCode();
-                InputStream source = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-                ByteArrayOutputStream body = new ByteArrayOutputStream();
-                if (source != null) {
-                    try (InputStream stream = source) {
-                        byte[] buffer = new byte[8192];
-                        for (int n; (n = stream.read(buffer)) != -1;) {
-                            if (Thread.currentThread().isInterrupted()) return;
-                            if (body.size() + n > 8388608) throw new IOException("Response too large");
-                            body.write(buffer, 0, n);
-                        }
-                    }
-                }
-                finish(token, status, body.toString("UTF-8"));
+                if (!cancelled) respond(0, "Too many redirects");
             } catch (Exception e) {
-                finish(token, 0, "HTTP request failed");
-            } finally {
-                if (connection != null) connection.disconnect();
+                if (!cancelled) respond(0, "HTTP request failed");
             }
-        });
-        if (token != 0) cancellations.put(token, () -> task.cancel(true));
+        }
+    }
+
+    private void fetch(int token, JSONArray args) {
+        Fetch job = new Fetch(token, args);
+        job.task = requests.submit(job);
+        if (token != 0) cancellations.put(token, job::cancel);
     }
 }

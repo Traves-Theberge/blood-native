@@ -51,6 +51,7 @@ public final class ComposeTests extends Instrumentation {
             if (!Intent.ACTION_INSERT.equals(event.getAction()) || !CalendarContract.Events.CONTENT_URI.equals(event.getData()) ||
                 event.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0) != 1000 ||
                 event.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, 0) != 2000) throw new AssertionError();
+            draft("browser.open", "https://[2001:db8::1]/");
             Intent web = draft("browser.open", "https://example.org/?q=a%20b");
             if (!Intent.ACTION_VIEW.equals(web.getAction()) || !"https://example.org/?q=a%20b".equals(web.getDataString()))
                 throw new AssertionError();

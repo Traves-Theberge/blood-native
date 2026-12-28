@@ -116,10 +116,12 @@ final class Renderer {
 
     private final class Field extends EditText {
         int edits;
+        final int plainInput;
         boolean internal;
         Field(Node n) {
             super(root.getContext());
             setSingleLine(true);
+            plainInput = getInputType();
             setImeOptions(EditorInfo.IME_ACTION_DONE);
             set(n.props.get("text") instanceof String ? str(n,"text") : "",-1,-1);
             setOnFocusChangeListener((v,f) -> send(n,f ? "topFocus" : "topBlur"));
@@ -140,6 +142,53 @@ final class Renderer {
         }
     }
 
+    private final class DragStart {
+        final Node node;
+        final int slop = ViewConfiguration.get(root.getContext()).getScaledTouchSlop();
+        float initial;
+        boolean dragging;
+
+        DragStart(Node node) { this.node = node; }
+
+        void track(MotionEvent event, float position, boolean intercepted) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                initial = position;
+                dragging = false;
+            } else if (action == MotionEvent.ACTION_MOVE && !dragging &&
+                       (intercepted || Math.abs(position - initial) > slop)) {
+                dragging = true;
+                send(node,"topScrollBeginDrag");
+            }
+        }
+    }
+
+    private FrameLayout scrollView(Context context,Node n) {
+        DragStart drag = new DragStart(n);
+        if (n.kind.equals("ScrollView")) return new ScrollView(context) {
+            @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+                boolean handled = super.onInterceptTouchEvent(e);
+                if (handled || e.getActionMasked() == MotionEvent.ACTION_DOWN) drag.track(e,e.getY(),true);
+                return handled;
+            }
+            @Override public boolean onTouchEvent(MotionEvent e) {
+                drag.track(e,e.getY(),false);
+                return super.onTouchEvent(e);
+            }
+        };
+        return new HorizontalScrollView(context) {
+            @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+                boolean handled = super.onInterceptTouchEvent(e);
+                if (handled || e.getActionMasked() == MotionEvent.ACTION_DOWN) drag.track(e,e.getX(),true);
+                return handled;
+            }
+            @Override public boolean onTouchEvent(MotionEvent e) {
+                drag.track(e,e.getX(),false);
+                return super.onTouchEvent(e);
+            }
+        };
+    }
+
     private View create(Node n) {
         Context context = root.getContext();
         View view;
@@ -156,7 +205,7 @@ final class Renderer {
             case "ExpoCamera": return new CameraView(context);
             case "RNCWebView": return new LiquidView(context);
             case "ScrollView": case "AndroidHorizontalScrollView":
-                FrameLayout scroll = n.kind.equals("ScrollView") ? new ScrollView(context) : new HorizontalScrollView(context);
+                FrameLayout scroll = scrollView(context,n);
                 scroll.setOnScrollChangeListener((v,x,y,oldX,oldY) -> {
                     View content = scroll.getChildAt(0);
                     if (content == null) return;
@@ -226,6 +275,12 @@ final class Renderer {
             Typeface face = font.contains("Anton") ? anton : font.contains("mono") ? Typeface.MONOSPACE : Typeface.DEFAULT;
             String weight = str(n,"fontWeight");
             if (weight.matches("[1-9]00") && face != anton) face = Typeface.create(face,Integer.parseInt(weight),false);
+            if (text instanceof Field) {
+                Field field = (Field)text;
+                int type = Boolean.TRUE.equals(props.get("secureTextEntry"))
+                    ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD : field.plainInput;
+                if (field.getInputType() != type) field.setInputType(type);
+            }
             text.setTypeface(face);
             text.setLetterSpacing(dp(n,"letterSpacing",0)/Math.max(1,size));
             int gravity = "center".equals(props.get("textAlign")) ? Gravity.CENTER_HORIZONTAL :
@@ -272,7 +327,7 @@ final class Renderer {
         }
     }
 
-    private long build(Node n, ViewGroup parent) {
+    private long build(Node n, ViewGroup parent, int index) {
         View view = views.get(n.id);
         if (live.get(n.id) != n) {
             if (view != null) discard(n.id);
@@ -282,7 +337,11 @@ final class Renderer {
         }
         if (view.getParent() != parent) {
             if (view.getParent() != null) ((ViewGroup)view.getParent()).removeView(view);
-            parent.addView(view);
+            if (parent instanceof ScrollView || parent instanceof HorizontalScrollView) parent.removeAllViews();
+            parent.addView(view,index);
+        } else if (parent.getChildAt(index) != view) {
+            parent.removeView(view);
+            parent.addView(view,index);
         }
         long box = Yoga.create();
         boxes.put(n.id,box);
@@ -292,16 +351,23 @@ final class Renderer {
         JSONObject nav = (JSONObject)n.props.get("navStateRequest");
         String selected = nav == null ? "" : nav.optString("selectedScreenKey");
         boolean sheet = "formSheet".equals(str(n,"stackPresentation"));
+        Node visibleHeader = null;
+        int next = 0;
         for (Node child : n.children) {
             if (child.kind.equals("RNSScreenStackHeaderConfig")) {
-                if (sheet || !Boolean.TRUE.equals(child.props.get("hidden"))) header(container,n,child,box,sheet);
+                if (sheet || !Boolean.TRUE.equals(child.props.get("hidden"))) visibleHeader = child;
                 continue;
             }
             boolean tab = child.kind.equals("RNSTabsScreenAndroid");
             if (tab && !str(child,"screenKey").equals(selected)) continue;
-            long sub = build(child,container);
+            long sub = build(child,container,next++);
             Yoga.add(box,sub);
             if (tab) Yoga.style(sub,"bottom",Integer.toString(56 + bottomInset()));
+        }
+        if (visibleHeader != null) header(container,n,visibleHeader,box,sheet);
+        else if (container.getTag() instanceof TextView) {
+            container.removeView((TextView)container.getTag());
+            container.setTag(null);
         }
         if (n.kind.equals("RNSTabsHostAndroid")) tabs(container,n,selected);
         return box;
@@ -398,8 +464,9 @@ final class Renderer {
         rendering = true;
         try {
             boxes.clear();
+            int next = 0;
             for (Node n:engine.roots) {
-                long tree = build(n,root);
+                long tree = build(n,root,next++);
                 try {
                     Yoga.layout(tree,root.getWidth()/density,root.getHeight()/density);
                     place(n);
@@ -418,7 +485,7 @@ final class Renderer {
         String source = "";
         MediaPlayer player;
         Surface surface;
-        boolean looping, playing;
+        boolean looping, playing, prepared;
 
         Film(Node node) {
             super(root.getContext());
@@ -434,6 +501,7 @@ final class Renderer {
         }
 
         void release() {
+            prepared = false;
             if (player != null) player.release();
             if (surface != null) surface.release();
             player = null;
@@ -456,12 +524,15 @@ final class Renderer {
                 } else player.setDataSource(getContext(),uri);
                 player.setOnPreparedListener(p -> {
                     if (player != p) return;
+                    prepared = true;
                     p.setLooping(looping);
                     p.seekTo(0);
                     send(node,"topFirstFrameRender");
                     if (playing && player == p) p.start();
                 });
                 player.setOnErrorListener((p,what,extra) -> {
+                    if (player != p) return true;
+                    prepared = false;
                     android.util.Log.w("BloodTour","Player failed: "+what+" "+extra);
                     post(() -> send(node,"topMissing"));
                     return true;
@@ -478,7 +549,7 @@ final class Renderer {
             if (method.equals("player.loop")) looping = args.optBoolean(0);
             else if (method.equals("player.play")) playing = true;
             else if (method.equals("player.pause")) playing = false;
-            if (player == null) return;
+            if (player == null || !prepared) return;
             if (method.equals("player.loop")) player.setLooping(looping);
             else if (playing) player.start();
             else if (player.isPlaying()) player.pause();

@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.SurfaceTexture;
+import android.graphics.Matrix;
 import android.hardware.camera2.*;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,7 +13,35 @@ import java.util.Collections;
 
 final class CameraView extends TextureView implements TextureView.SurfaceTextureListener {
     private final Handler handler = new Handler(Looper.getMainLooper());
+    static final class Permission {
+        boolean pending;
+        private int token;
+
+        static boolean canAsk(boolean granted, boolean asked, boolean rationale) {
+            return !granted && (!asked || rationale);
+        }
+
+        boolean begin(int id) {
+            if (pending) return false;
+            token = id;
+            pending = true;
+            return true;
+        }
+
+        void cancel(int id) {
+            if (token == id) token = 0;
+        }
+
+        int complete() {
+            pending = false;
+            int id = token;
+            token = 0;
+            return id;
+        }
+    }
+
     private int generation;
+    private int sensorDegrees, bufferWidth, bufferHeight, rotation = -1;
     private CameraDevice device;
     private Surface surface;
     private boolean front;
@@ -66,7 +95,11 @@ final class CameraView extends TextureView implements TextureView.SurfaceTexture
                 android.util.Size[] sizes = info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP).getOutputSizes(SurfaceTexture.class);
                 android.util.Size size = sizes[0];
                 for (android.util.Size s : sizes) if (s.getWidth() <= 1280 && s.getWidth() >= 640) { size = s; break; }
-                texture.setDefaultBufferSize(size.getWidth(),size.getHeight());
+                sensorDegrees = info.get(CameraCharacteristics.SENSOR_ORIENTATION);
+                bufferWidth = size.getWidth();
+                bufferHeight = size.getHeight();
+                texture.setDefaultBufferSize(bufferWidth,bufferHeight);
+                transformPreview();
                 surface = new Surface(texture);
                 manager.openCamera(id,new CameraDevice.StateCallback() {
                     public void onDisconnected(CameraDevice d) { d.close(); fail(version); }
@@ -94,10 +127,28 @@ final class CameraView extends TextureView implements TextureView.SurfaceTexture
         fail(version);
     }
 
+    static Matrix preview(int width, int height, int bufferWidth, int bufferHeight, int sensorDegrees, int rotation) {
+        float w = sensorDegrees % 180 == 0 ? bufferWidth : bufferHeight;
+        float h = sensorDegrees % 180 == 0 ? bufferHeight : bufferWidth;
+        float scale = rotation % 2 == 0 ? Math.max(width / w, height / h) : Math.max(width / h, height / w);
+        Matrix matrix = new Matrix();
+        matrix.setScale(w * scale / width, h * scale / height, width / 2f, height / 2f);
+        matrix.postRotate(-90f * rotation, width / 2f, height / 2f);
+        return matrix;
+    }
+
+    private void transformPreview() {
+        Display display = getDisplay();
+        if (display == null || getWidth() == 0 || getHeight() == 0 || bufferWidth == 0) return;
+        rotation = display.getRotation();
+        setTransform(preview(getWidth(), getHeight(), bufferWidth, bufferHeight, sensorDegrees, rotation));
+    }
+
     public void onSurfaceTextureAvailable(SurfaceTexture texture,int w,int h) { start(texture); }
-    public void onSurfaceTextureSizeChanged(SurfaceTexture texture,int w,int h) {}
+    public void onSurfaceTextureSizeChanged(SurfaceTexture texture,int w,int h) { transformPreview(); }
     public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) { stop(); return true; }
     public void onSurfaceTextureUpdated(SurfaceTexture texture) {
+        if (getDisplay() != null && rotation != getDisplay().getRotation()) transformPreview();
         long now = android.os.SystemClock.elapsedRealtime();
         if (!scanning || busy || now < nextFrame || getWidth()==0 || getHeight()==0) return;
         nextFrame = now + 250;

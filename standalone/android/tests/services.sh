@@ -13,9 +13,10 @@ mkdir "$out/classes"
 src=../src/dev/bloodnative/tour
 deps="$PWD/../../../.build/android"
 ../qr.sh "$deps"
-javac --release 11 -classpath "$platform:$deps/zxing.jar" "$src/QR.java" -d "$out/classes" "$src/Services.java" "$src/Database.java" ServiceTests.java
+javac --release 11 -classpath "$platform:$deps/zxing.jar" "$src/QR.java" "$src/CameraView.java" -d "$out/classes" "$src/Services.java" "$src/Database.java" ServiceTests.java
 "$tools/d8" --min-api 28 --lib "$platform" --output "$out" "$deps/zxing.jar" "$out"/classes/dev/bloodnative/tour/*.class
-"$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -o "$out/test.apk"
+"$tools/aapt2" compile --dir res -o "$out/res.zip"
+"$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml "$out/res.zip" -o "$out/test.apk"
 (cd "$out" && zip -q test.apk classes.dex)
 "$tools/zipalign" -f 4 "$out/test.apk" "$out/aligned.apk"
 keytool -genkeypair -keystore "$out/test.jks" -alias test -storepass android -keypass android -keyalg RSA -validity 1 -dname "CN=Standalone tests" >/dev/null 2>&1

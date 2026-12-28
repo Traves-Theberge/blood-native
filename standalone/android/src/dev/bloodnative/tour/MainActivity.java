@@ -23,7 +23,8 @@ public final class MainActivity extends Activity {
     private Compose compose;
     private Biometrics biometrics;
     private FrameLayout root;
-    private int state, links, camera, heart;
+    private int state, links, heart;
+    private final CameraView.Permission camera = new CameraView.Permission();
     private boolean stopped;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable beat = new Runnable() {
@@ -63,7 +64,7 @@ public final class MainActivity extends Activity {
             biometrics.cancel(token);
             if (token == state) state = 0;
             if (token == links) links = 0;
-            if (token == camera) camera = 0;
+            camera.cancel(token);
             if (token == heart) {
                 heart = 0;
                 handler.removeCallbacks(beat);
@@ -75,6 +76,11 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        engine.update(root);
     }
 
     public void onBackPressed() {
@@ -122,7 +128,9 @@ public final class MainActivity extends Activity {
 
     private void permission(int token) {
         boolean granted = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
-        boolean ask = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA);
+        boolean ask = CameraView.Permission.canAsk(granted,
+            getSharedPreferences("camera", MODE_PRIVATE).getBoolean("asked", false),
+            shouldShowRequestPermissionRationale(Manifest.permission.CAMERA));
         engine.reply(token,true,200,"{\"granted\":"+granted+",\"canAskAgain\":"+ask+"}");
     }
 
@@ -130,10 +138,10 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(request,names,results);
         devices.onRequestPermissionsResult(request,names,results);
         audio.permissionResult(request,results);
-        if (request == 21 && camera != 0) {
-            int token = camera;
-            camera = 0;
-            permission(token);
+        if (request == 21 && camera.pending) {
+            int token = camera.complete();
+            if (results.length > 0) getSharedPreferences("camera", MODE_PRIVATE).edit().putBoolean("asked", true).apply();
+            if (token != 0) permission(token);
         }
     }
 
@@ -165,8 +173,16 @@ public final class MainActivity extends Activity {
                         engine.reply(token,false,503,"No camera"); return;
                     }
                     if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                        camera = token;
-                        requestPermissions(new String[]{Manifest.permission.CAMERA},21);
+                        if (!camera.begin(token)) {
+                            engine.reply(token,false,409,"Camera permission in progress");
+                            return;
+                        }
+                        try {
+                            requestPermissions(new String[]{Manifest.permission.CAMERA},21);
+                        } catch (RuntimeException error) {
+                            camera.complete();
+                            engine.reply(token,false,503,"Camera permission unavailable");
+                        }
                         return;
                     }
                 case "ExpoCamera.getCameraPermissionsAsync": permission(token); return;

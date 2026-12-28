@@ -28,6 +28,7 @@ struct BNNode {
     Length insets[InsetCount][BNEdgeAll + 1];
     float gap[BNGutterAll + 1];
     float lastWidth;
+    unsigned insetGroups;
 };
 
 BNNodeRef BNNodeNew(void) {
@@ -38,8 +39,6 @@ BNNodeRef BNNodeNew(void) {
     node->style[AlignItems] = BNAlignStretch;
     node->style[AlignContent] = BNAlignFlexStart;
     for (int k = RowGap; k <= MeasuredHeight; k++) node->style[k] = NAN;
-    for (int k = 0; k < InsetCount; k++)
-        for (int e = 0; e <= BNEdgeAll; e++) node->insets[k][e].value = NAN;
     for (int g = 0; g <= BNGutterAll; g++) node->gap[g] = NAN;
     return node;
 }
@@ -144,9 +143,19 @@ void BNNodeStyleSetGap(BNNodeRef node, BNGutter gutter, float value) {
     if ((unsigned)gutter <= BNGutterAll) node->gap[gutter] = value;
 }
 
+static void setInset(BNNodeRef node, int group, BNEdge edge, Length length) {
+    if ((unsigned)edge > BNEdgeAll) return;
+    unsigned bit = 1u << group;
+    if (!(node->insetGroups & bit)) {
+        for (int e = 0; e <= BNEdgeAll; e++) node->insets[group][e].value = NAN;
+        node->insetGroups |= bit;
+    }
+    node->insets[group][edge] = length;
+}
+
 #define INSET(name, group, units) \
     void BNNodeStyleSet##name(BNNodeRef node, BNEdge edge, float value) { \
-        if ((unsigned)edge <= BNEdgeAll) node->insets[group][edge] = (Length){value, units}; \
+        setInset(node, group, edge, (Length){value, units}); \
     }
 INSET(Padding, Pad, Points)
 INSET(PaddingPercent, Pad, Percent)
@@ -158,7 +167,7 @@ INSET(Border, Stroke, Points)
 #undef INSET
 
 void BNNodeStyleSetMarginAuto(BNNodeRef node, BNEdge edge) {
-    if ((unsigned)edge <= BNEdgeAll) node->insets[Space][edge] = (Length){0, Auto};
+    setInset(node, Space, edge, (Length){0, Auto});
 }
 
 static Length resolve(const Length *values, int edge) {
@@ -179,6 +188,7 @@ static void encode(BNNodeRef node, float *style, size_t first) {
     style[RowGap] = isfinite(node->gap[BNGutterRow]) ? node->gap[BNGutterRow] : node->gap[BNGutterAll];
     style[ColumnGap] = isfinite(node->gap[BNGutterColumn]) ? node->gap[BNGutterColumn] : node->gap[BNGutterAll];
     for (int group = 0; group < InsetCount; group++) {
+        if (!(node->insetGroups & (1u << group))) continue;
         for (int edge = 0; edge < 4; edge++) {
             Length length = resolve(node->insets[group], edge);
             int k = group * 4 + edge;

@@ -31,7 +31,7 @@ Open `firstapp/src/main.blood` to edit the counter and run the command again. Th
 
 ## Try Tour
 
-Use Blood 0.0.25. Each target compiles the layout package from this checkout. Android downloads ZXing Core 3.5.3 from Maven Central and verifies its SHA-256 for QR decoding.
+Use Blood 0.0.26. Each target compiles the layout package from this checkout. Android downloads ZXing Core 3.5.3 from Maven Central and verifies its SHA-256 for QR decoding.
 
 * **iOS** requires Apple silicon, Xcode and a booted arm64 iPhone simulator with iOS 17.4 or later.
 * **Android** requires JDK 21, SDK platform 36, build tools 36.0.0, platform tools, the NDK (tested with 27.1.12297006), zip and an arm64 emulator. Set JAVA_HOME, ANDROID_HOME and ANDROID_NDK_HOME. Pass the emulator serial from `adb devices`.
@@ -148,7 +148,7 @@ Both hosts accept `speech.speak` with one string and `speech.stop` with no argum
 
 ## Try a change
 
-From the checkout, run `npm ci` once. With Blood 0.0.25 and the WebAssembly build tools on your path, run `standalone/plasma playground`. Open the printed loopback address. Click More in the counter, change the button label in the editor and press Command+Enter or Ctrl+Enter. The web preview reloads the compiled program and keeps compatible state. Download the last submitted source before stopping the server.
+From the checkout, run `npm ci` once. With Blood 0.0.26 and the WebAssembly build tools on your path, run `standalone/plasma playground`. Open the printed loopback address. Click More in the counter, change the button label in the editor and press Command+Enter or Ctrl+Enter. The web preview reloads the compiled program and keeps compatible state. Download the last submitted source before stopping the server.
 
 The playground uses a temporary copy of Counter. It runs your local Blood compiler with your permissions. Only run trusted code. The browser uses the web host. To see native views, put your saved main.blood in a Plasma project's src directory and build that project.
 

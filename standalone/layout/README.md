@@ -10,7 +10,7 @@ The native interface takes separate style, work and frame buffers. Lengths count
 
 ## Checks
 
-Run these commands from this directory with Blood 0.0.25.
+Run these commands from this directory with Blood 0.0.26.
 
 ```sh
 blood test

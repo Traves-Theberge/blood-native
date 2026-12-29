@@ -56,7 +56,7 @@ writeFileSync(out + 'index.html', guide)
 copyFileSync('../assets/social.png',out+'social.png')
 const origin = 'https://blood-native.org'
 const full = [
-  '# Blood Native', 'Source: ' + origin + '/', read('questions.md'), read('start.md'),
+  '# Blood Native', 'Source: ' + origin + '/', read('questions.md'), 'Updated 29 December 2026.', read('start.md'),
   '## Run it with Expo\n\nInstall the [build tools](' + repo + '#readme). Run `npx blood-native doctor`, then `npx blood-native new my-app`. In my-app run `npx expo start`.',
   ...pages.map(p => '## ' + p.replace(/\]\((\.{0,2}\/?[\w./-]+\.md(?:#[\w-]+)?)\)/g,(_,href) => '](' + new URL(href,repo+'blob/main/docs/').href + ')'))
 ].join('\n\n')

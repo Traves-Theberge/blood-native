@@ -23,6 +23,10 @@ export default {
       url.pathname = '/guide/getting-started/'
       return Response.redirect(url.href, 308)
     }
+    if (/^\/(tour|counter)(?:\/index\.html|\/)?$/.test(url.pathname)) {
+      url.pathname = '/examples/'
+      return Response.redirect(url.href, 308)
+    }
     const path = url.pathname.replace(/index\.md$/, '')
     const guide = /^\/(guide\/[a-z0-9-]+\/)?$/.test(path)
     const negotiate = guide && path === url.pathname

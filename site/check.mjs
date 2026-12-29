@@ -85,3 +85,8 @@ for (const path of ['/','/guide/motion/']) {
   assert.match(response.headers.get('Content-Type'),/^text\/markdown/)
   assert.equal(response.headers.get('Vary'),'Accept')
 }
+for (const route of ['/tour','/tour/','/counter','/counter/','/counter/index.html']) {
+  const redirect = await worker.fetch(new Request('https://blood-native.org'+route+'?ref=old'),{})
+  assert.equal(redirect.status,308)
+  assert.equal(redirect.headers.get('Location'),'https://blood-native.org/examples/?ref=old')
+}

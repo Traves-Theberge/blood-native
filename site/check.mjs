@@ -35,3 +35,7 @@ for (const host of ['http://blood-native.org','http://www.blood-native.org','htt
   assert.equal(redirect.status,308)
   assert.equal(redirect.headers.get('Location'),'https://blood-native.org/index.md?ref=docs')
 }
+assert.doesNotMatch(read('index.md'),/\]\(\.\.?\//)
+assert.ok(read('index.md').includes('/tree/main/examples/calendar)'))
+assert.ok(read('index.md').includes('/blob/main/blood/native/style.blood)'))
+assert.deepEqual([...page.matchAll(/href="#(guide-[^"]+|questions)"/g)].map(m => m[1]),sections.filter(id => id.startsWith('guide-') || id === 'questions'))

@@ -21,4 +21,4 @@ The visual reference is the [Blood language site](https://blood-lang.org/). Anto
 
 ## Publish
 
-After building and testing, run `wrangler deploy` from this directory with the Cloudflare account that owns blood-native.org. The Worker serves the static files, redirects www to the main host and offers Markdown at /index.md or via an explicit Accept preference on /. Check the canonical link, /robots.txt, /sitemap.xml and /llms.txt after deployment. Switch to Counter, change its value and resize across 890px. The count should stay the same.
+Install the Cloudflare CLI with `npm install -g wrangler@4` and sign in with `wrangler login`. After building and testing, run `wrangler deploy` from this directory with the Cloudflare account that owns blood-native.org. The Worker serves the static files, redirects www to the main host and offers Markdown at /index.md or via an explicit Accept preference on /. Check the canonical link, /robots.txt, /sitemap.xml and /llms.txt after deployment. Switch to Counter, change its value and resize across 890px. The count should stay the same.

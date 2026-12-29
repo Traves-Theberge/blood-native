@@ -25,11 +25,15 @@ for (const file of ['screen.css','reader.js','../assets/logo-drip-dark.svg','../
 const repo = 'https://github.com/erkamyaman/blood-native/'
 const md = new MarkdownIt()
 const escape = md.utils.escapeHtml
+const sourceLink = href => {
+  const view = /\.[\w-]+$/.test(href.split(/[?#]/)[0]) ? 'blob' : 'tree'
+  return new URL(href, repo + view + '/main/docs/').href
+}
 md.renderer.rules.link_open = (tokens,i,options,env,self) => {
   const token = tokens[i]
   const href = token.attrGet('href')
   if (href.startsWith('#')) token.attrSet('href', '#guide-' + href.slice(1))
-  else if (!/^[a-z]+:/i.test(href)) token.attrSet('href', new URL(href, repo + 'tree/main/docs/').href)
+  else if (!/^[a-z]+:/i.test(href)) token.attrSet('href', sourceLink(href))
   return self.renderToken(tokens,i,options)
 }
 md.renderer.rules.fence = (tokens, i) => {
@@ -58,7 +62,7 @@ const origin = 'https://blood-native.org'
 const full = [
   '# Blood Native', 'Source: ' + origin + '/', read('questions.md'), 'Updated 29 December 2026.', read('start.md'),
   '## Run it with Expo\n\nInstall the [build tools](' + repo + '#readme). Run `npx blood-native doctor`, then `npx blood-native new my-app`. In my-app run `npx expo start`.',
-  ...pages.map(p => '## ' + p.replace(/\]\((\.{0,2}\/?[\w./-]+\.md(?:#[\w-]+)?)\)/g,(_,href) => '](' + new URL(href,repo+'blob/main/docs/').href + ')'))
+  ...pages.map(p => '## ' + p.replace(/\]\((\.{0,2}\/?[\w./-]+(?:#[\w-]+)?)\)/g,(_,href) => '](' + sourceLink(href) + ')'))
 ].join('\n\n')
 writeFileSync(out+'index.md',full)
 writeFileSync(out+'llms.txt',`# Blood Native

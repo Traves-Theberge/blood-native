@@ -69,7 +69,7 @@ The sheet, the text field, the switches and the alert are the phone's own.<br>
 
 ## Start
 
-[Try Tour and Counter in the interactive docs](https://blood-native.org/). The preview runs in your browser. No installation needed.
+[See native iOS and Android screenshots in the docs](https://blood-native.org/) and follow the Plasma setup guide to run Tour and Counter.
 
 ### Edit Blood in the browser
 

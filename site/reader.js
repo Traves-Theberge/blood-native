@@ -1,7 +1,7 @@
 const one = selector => document.querySelector(selector)
 const all = selector => [...document.querySelectorAll(selector)]
 const phone = one('.phone')
-const frame = one('iframe')
+const capture = one('.phone img')
 const menu = one('#menu')
 const nav = one('nav')
 const dialog = one('dialog')
@@ -27,35 +27,23 @@ function active() {
 }
 window.addEventListener('scroll',active,{passive:true})
 active()
-for (const button of all('[data-example]')) {
+const descriptions = {
+  springs: 'A red ball traces a bouncing path.',
+  style: 'A red shape with its radius and rotation settings.',
+  counter: 'A counter at zero with Less and More buttons.',
+}
+for (const button of all('[data-example],[data-device]')) {
   button.onclick = () => {
-    const name = button.dataset.example
-    tab('example',button)
-    frame.title = 'Blood Native ' + name + ' web preview'
-    frame.contentWindow.location.replace(new URL(name + '/', location.href).href)
-    const source = document.createElement('a')
-    source.href = 'https://github.com/erkamyaman/blood-native/tree/main/examples/' + name + '/src'
-    source.textContent = 'read the ' + button.textContent + ' source ↗'
-    one('#hint').replaceChildren(name === 'counter' ? 'Tap More twice and Less once. Then ' : 'Explore the app, then ',source)
+    tab(button.dataset.device ? 'device' : 'example',button)
+    const example = one('[data-example][aria-pressed="true"]')
+    const platform = one('[data-device][aria-pressed="true"]')
+    const id = example.dataset.example
+    phone.dataset.platform = platform.dataset.device
+    capture.src = 'screens/' + platform.dataset.device + '-' + id + '.png'
+    capture.alt = example.textContent + ' on ' + platform.textContent + '. ' + descriptions[id]
+    one('#preview small').textContent = platform.dataset.device === 'ios' ? 'iOS Simulator screenshot' : 'Android emulator screenshot'
   }
 }
-function sizeScreen() {
-  const android = phone.dataset.platform === 'android'
-  const width = android ? 412 : 393
-  const scale = phone.clientWidth / width
-  frame.width = width
-  frame.height = Math.round(phone.clientHeight / scale)
-  frame.style.transform = 'scale(' + scale + ')'
-}
-new ResizeObserver(sizeScreen).observe(phone)
-for (const button of all('[data-device]')) {
-  button.onclick = () => {
-    tab('device',button)
-    phone.dataset.platform = button.dataset.device
-    sizeScreen()
-  }
-}
-one('#reset').onclick = () => frame.contentWindow.location.reload()
 for (const button of all('[data-copy]')) {
   button.onclick = async () => {
     const code = button.closest('.snippet').querySelector('code')

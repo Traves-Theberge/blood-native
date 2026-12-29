@@ -46,7 +46,7 @@ jobs:
           node packages/blood-native/bin/blood-native.mjs test --project examples/switchblade
       - run: node packages/blood-native/bin/blood-native.mjs doctor
       - run: npm test
-      - name: Build and test the interactive guide
+      - name: Build and test the documentation
         working-directory: site
         run: |
           npm ci --ignore-scripts

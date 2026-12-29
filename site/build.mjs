@@ -1,5 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import MarkdownIt from 'markdown-it'
 
@@ -7,14 +6,16 @@ process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const read = file => readFileSync(file, 'utf8')
 const out = 'dist/'
 mkdirSync(out, { recursive: true })
-for (const name of ['counter','tour']) {
-  execFileSync(process.execPath, ['../packages/blood-native/bin/blood-native.mjs', 'export', out + name, '--project', '../examples/' + name], { stdio: 'inherit' })
-  const file = out + name + '/index.html'
-  const screen = '<style>@font-face{font-family:Anton;src:url(../Anton.ttf)}:root{color-scheme:dark;--inset-top:52;--inset-bottom:28}</style>'
-  writeFileSync(file,read(file).replace('</head>', screen + '</head>'))
+// Remove old generated demos when rebuilding a previous checkout.
+for (const name of ['counter','tour']) rmSync(out + name, { recursive:true, force:true })
+mkdirSync(out+'screens', {recursive:true})
+for (const os of ['android','ios']) {
+  for (const name of ['springs','style','counter']) {
+    const file = 'screens/' + os + '-' + name + '.png'
+    copyFileSync(file, out+file)
+  }
 }
 for (const file of ['Anton.ttf','Anton-OFL.txt']) copyFileSync('../examples/tour/assets/' + file, out + file)
-copyFileSync('tour-web.js', out + 'tour/index.js')
 const fonts = 'node_modules/@fontsource-variable/jetbrains-mono/'
 copyFileSync(fonts + 'files/jetbrains-mono-latin-wght-normal.woff2', out + 'mono.woff2')
 copyFileSync(fonts + 'LICENSE', out + 'font-license.txt')
@@ -72,7 +73,7 @@ writeFileSync(out+'llms.txt',`# Blood Native
 ## Documentation
 
 - [Guide](${origin}/index.md): Setup, examples, controls, layout, testing and debugging.
-- [Interactive examples](${origin}/): Tour and Counter running in WebAssembly.
+- [Native screenshots](${origin}/): Springs, Style and Counter on iOS and Android.
 - [Source](${repo}): Code, supported platforms and limitations.
 `)
 writeFileSync(out+'robots.txt','User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n')

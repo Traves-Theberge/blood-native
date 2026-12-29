@@ -37,23 +37,15 @@ p{margin:16px 0}
 .lead{font-size:clamp(16px,1.3vw,21px);line-height:1.7;color:var(--ink)}
 mark{background:var(--blood);color:#090607;font-weight:700;padding:0 5px}
 .examples,.devices{display:flex;gap:24px;align-items:center}
-.examples{margin-top:30px}
+.examples{justify-content:center;gap:16px;margin:0 0 8px}
 .devices button,.examples button{padding:5px 0;color:var(--quiet);border-bottom:2px solid var(--line)}
 button[aria-pressed=true]{color:white;border-color:var(--blood)}
-#hint{font-size:13px;color:var(--quiet)}
 aside{text-align:center;padding:24px 0 18px}
 .devices{justify-content:center}
-#reset{font:22px Arial;border:0;line-height:1}
 .stage{position:relative;isolation:isolate;display:grid;place-items:center;padding:22px 0}
 .stage:before{content:"";position:absolute;inset:0 -6%;background:radial-gradient(#ee2549 1px,transparent 1.2px) center/6px 6px,radial-gradient(ellipse,#a70d22,transparent 71%);mask-image:radial-gradient(ellipse,#000 26%,transparent 72%);z-index:-1}
 .phone{height:clamp(360px,calc(100dvh - 232px),690px);max-width:95%;aspect-ratio:393/852;position:relative;border:6px solid #070608;border-radius:15%/7%;background:black;box-shadow:0 0 0 2px #aaa4a3,0 0 0 4px #292426,6px 12px 42px #0008;overflow:clip;color:white;container-type:inline-size}
-.phone[data-platform=android]{aspect-ratio:412/892;border-radius:10%/4.6%;box-shadow:0 0 0 2px #6f7379,0 0 0 4px #201f24}
-iframe{display:block;border:0;transform-origin:top left}
-.status{position:absolute;inset:0 0 auto;pointer-events:none;display:flex;align-items:center;justify-content:space-between;padding:4cqw 8cqw;font:600 3.8cqw Arial}
-.status:before{content:"";position:absolute;top:2.4cqw;left:50%;transform:translateX(-50%);width:30%;height:8.5cqw;background:#080808;box-shadow:0 0 0 1px #222;border-radius:40px}
-[data-platform=android] .status:before{width:4cqw;height:4cqw;top:4cqw}
-.status span{width:6cqw;height:3cqw;border:1px solid #eee;border-radius:3px;padding:1px;background:white;background-clip:content-box}
-.phone:after{content:"";position:absolute;bottom:2.2cqw;left:34%;width:32%;height:1cqw;background:#eee;border-radius:4px}
+.phone[data-platform=android]{aspect-ratio:1080/2400;border-radius:10%/4.6%;box-shadow:0 0 0 2px #6f7379,0 0 0 4px #201f24}
 aside small{font-size:11px;color:var(--quiet);text-transform:none}
 code,pre{font:inherit;font-size:.91em}
 p code,td code,li code{color:#ffd0d4;background:#2c191c;padding:1px 4px}
@@ -96,7 +88,8 @@ kbd{display:none}
 @media(max-width:520px){.github{display:none}body{font-size:14px}h2{font-size:25px}}
 @font-face{font-family:Anton;src:url(Anton.ttf);font-display:swap}
 h1{font:400 clamp(48px,5.6vw,86px)/1.08 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.018em}
-.note{font-size:11px;color:var(--quiet);margin:7px auto;max-width:285px;line-height:1.5}
-.phone{height:clamp(320px,calc(100dvh - 264px),690px)}
+.phone{height:clamp(320px,calc(100dvh - 276px),690px)}
 @media(max-width:890px){.phone{height:min(570px,123vw)}}
 @media(max-height:610px) and (min-width:891px){aside{overflow:auto}}
+
+.phone img{display:block;width:100%;height:100%;object-fit:contain}

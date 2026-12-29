@@ -12,8 +12,8 @@ Yes. [Plasma](https://github.com/erkamyaman/blood-native/tree/main/standalone) c
 
 Use Expo if you want to preview your app in Expo Go or use Expo modules. Check the [supported features](https://github.com/erkamyaman/blood-native#limits) before choosing a host. The project is in early alpha.
 
-### Is the phone on this page a simulator?
+### Where do the screenshots come from?
 
-The browser runs WebAssembly in a phone frame. Switching between iOS and Android changes the frame and viewport. Test platform behavior on a simulator or emulator, and check camera and haptics on a real device.
+They show native apps running in the iOS Simulator and Android emulator. Pick a platform and screen to compare them. To interact with the apps, run Tour or Counter locally using the Plasma instructions below.
 
 Written by [Erkam Yaman](https://github.com/erkamyaman). [Source and examples](https://github.com/erkamyaman/blood-native).

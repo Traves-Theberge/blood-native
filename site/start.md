@@ -26,4 +26,4 @@ plasma doctor android
 plasma run android examples/tour emulator-5580
 ```
 
-Create a smaller app with `plasma create firstapp`. Change the button label in `firstapp/src/main.blood` and run the same command with `firstapp` in place of `examples/tour`.
+Create your own copy of Counter with `plasma create firstapp`. Change the button label in `firstapp/src/main.blood` and run the same command with `firstapp` in place of `examples/tour`.

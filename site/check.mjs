@@ -10,11 +10,16 @@ for (const [,anchor] of page.matchAll(/href="#([^"]+)"/g)) {
   assert.ok(sections.includes(anchor), 'Missing section ' + anchor)
 }
 for (const section of sections) assert.ok(page.includes('href="#' + section + '"'))
-for (const name of ['counter','tour']) {
-  assert.ok(WebAssembly.validate(readFileSync('dist/' + name + '/app.wasm')))
-  assert.ok(read(name + '/index.html').includes('runtime.js'))
+assert.doesNotMatch(page, /<iframe|app\.wasm/i)
+for (const os of ['ios','android']) {
+  for (const name of ['springs','style','counter']) {
+    assert.ok(page.includes('data-device="' + os + '"'))
+    assert.ok(page.includes('data-example="' + name + '"'))
+    const shot = readFileSync('dist/screens/' + os + '-' + name + '.png')
+    assert.equal(shot.readUInt32BE(0), 0x89504e47)
+    assert.ok(shot.readUInt32BE(16) >= 1080)
+  }
 }
-assert.doesNotMatch(read('tour/index.js'), /react-native|expo-font/)
 const {prefersMarkdown} = await import('./worker.mjs')
 assert.equal(prefersMarkdown('*/*'),false)
 assert.equal(prefersMarkdown('text/markdown'),true)

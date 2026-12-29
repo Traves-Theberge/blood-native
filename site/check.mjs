@@ -9,9 +9,17 @@ assert.ok(routes.length >= 24)
 const titles = new Set()
 for (const route of routes) {
   const html = read(route+'index.html')
-  assert.ok(html.includes('href="https://erkamyaman.dev/" rel="author"'))
+  assert.ok(html.includes('href="https://erkamyaman.dev/" target="_blank" rel="author noopener noreferrer"'))
   const docs = route.startsWith('/guide/')
   assert.doesNotMatch(html, /<iframe|app\.wasm|{{\w+}}/i)
+  for (const [tag, href] of html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)) {
+    const url = new URL(href, 'https://blood-native.org')
+    if (url.origin === 'https://blood-native.org') assert.doesNotMatch(tag, /target="_blank"/)
+    else if (['https:', 'http:'].includes(url.protocol)) {
+      assert.match(tag, /target="_blank"/)
+      assert.match(tag, /rel="(?:author )?noopener noreferrer"/)
+    }
+  }
   const meta = JSON.parse(html.match(/application\/ld\+json">([^<]+)/)[1])
   assert.equal(meta['@type'], docs ? 'TechArticle' : 'WebPage')
   assert.equal(meta.url,'https://blood-native.org'+route)

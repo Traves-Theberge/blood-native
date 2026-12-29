@@ -41,6 +41,11 @@ md.renderer.rules.link_open = (tokens,i,options,env,self) => {
   const href = token.attrGet('href')
   if (href.startsWith('#')) token.attrSet('href', '/guide/' + href.slice(1) + '/')
   else if (!href.startsWith('/') && !/^[a-z]+:/i.test(href)) token.attrSet('href', sourceLink(href))
+  const url = new URL(token.attrGet('href'), origin)
+  if (['http:', 'https:'].includes(url.protocol) && url.origin !== origin) {
+    token.attrSet('target', '_blank')
+    token.attrSet('rel', 'noopener noreferrer')
+  }
   return self.renderToken(tokens,i,options)
 }
 md.renderer.rules.fence = (tokens, i) => {
@@ -115,7 +120,7 @@ for (const [i,t] of topics.entries()) {
     <div class="paging">${next(topics[i-1],'Previous')}${next(topics[i+1],'Next')}</div></article>
     <aside>${outline.length?'<small>On this page</small><a href="#overview">Overview</a>'+outline.join(''):''}
     <small>Resources</small><a href="${t.path}index.md">Markdown</a><a href="/examples/">Native examples</a>
-    <a href="${repo}tree/main/examples">Source code ↗</a></aside>
+    <a href="${repo}tree/main/examples" target="_blank" rel="noopener noreferrer">Source code ↗</a></aside>
   </main>`
   publish(t.path,'docs',t.title+' | Blood Native docs',desc.length>35?desc.slice(0,185):t.title+' in Blood Native. Read the guide and try the examples.',main)
   writeFileSync('dist'+t.path+'index.md','# '+t.title+'\n\n'+t.text+'\n')

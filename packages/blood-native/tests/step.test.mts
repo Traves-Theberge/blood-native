@@ -27,6 +27,8 @@ test('only a step that takes the runtime replaces the one of the library', () =>
   assert.equal(steps('namespace app\n\npub fn step(mut s: State) { s.taps += 1 }\n'), false)
   assert.equal(steps('namespace app\n\n// pub fn step(mut app: native.Runtime<State, Msg>, input: [u8]) {}\n'), false)
   assert.equal(steps('namespace app.other\n\npub fn step(mut app: native.Runtime<u32, u32>, input: [u8]) {}\n'), false)
+  assert.equal(steps('namespace app\n\npub fn step(mut app: native.Runtime<u32, u32>, input: [u8]) {}\n'), false)
+  assert.equal(steps('namespace app\n\npub fn step(mut app: native.Runtime<app.State, app.Msg>, input: [u8]) {}\n'), true)
   assert.equal(steps('namespace app\n\npub fn step(\n    mut app: native.Runtime<State, Msg>,\n    input: [u8],\n) {}\n'), true)
 })
 

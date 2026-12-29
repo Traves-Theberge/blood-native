@@ -94,7 +94,7 @@ export function syncProject(project) {
   const state = /((?:@[^\n]*\n\s*)*)pub struct State\b/.exec(source)?.[1] ?? ''
   const keeps = /\bJson\b/.test(state) || new RegExp(`impl\\s+std\\.Json\\s+for\\s+(${name}\\.)?State\\b`).test(source)
   const starts = /^[ \t]*(?:@\w+(?:\([^\r\n)]*\))?[ \t]+)*pub\s+fn\s+init\s*\(\s*\)/m.test(source)
-  const steps = /^[ \t]*(?:@\w+(?:\([^\r\n)]*\))?[ \t]+)*pub\s+fn\s+step\s*\(\s*mut\s+\w+\s*:\s*native\.Runtime\s*</m.test(source)
+  const steps = new RegExp(String.raw`^[ \t]*(?:@\w+(?:\([^\r\n)]*\))?[ \t]+)*pub\s+fn\s+step\s*\(\s*mut\s+\w+\s*:\s*native\.Runtime\s*<\s*(?:${name}\.)?State\s*,\s*(?:${name}\.)?Msg\s*,?\s*>`, 'm').test(source)
   write(join(work, 'host/package.blood'), hostPackage(name, relative(join(work, 'host'), app).replaceAll(sep, '/')))
   const hash = sourceHash(project, hostSource(name, keeps, starts, steps, ''))
   write(join(work, 'host/host.blood'), hostSource(name, keeps, starts, steps, hash))

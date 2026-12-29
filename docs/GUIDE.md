@@ -128,7 +128,7 @@ test "more, then less" {
 
 **Names.** Blood Native looks for `State`, `Msg`, `on` and `draw` in the package `src/package.blood` names. An app that can't start from `State {}` adds `pub fn init() -> State`.
 
-A tool for development, such as an element picker, may have to hear a touch before the app does. Then the app adds `pub fn step(mut app: native.Runtime<State, Msg>, input: [u8])`, which Blood Native calls in place of `app.step(input, draw, on)`. A `step` whose first parameter isn't the runtime is left alone. Yours must call that itself for whatever it doesn't keep.
+A tool for development, such as an element picker, may have to hear a touch before the app does. Then the app adds `pub fn step(mut app: native.Runtime<State, Msg>, input: [u8])`, which Blood Native calls in place of `app.step(input, draw, on)`. A `step` whose first parameter isn't the runtime of your own `State` and `Msg` is left alone. Yours must call that itself for whatever it doesn't keep.
 
 ## Layout and text
 

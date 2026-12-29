@@ -57,7 +57,7 @@ const guide = read('index.html')
   .replace('START',() => md.render(read('start.md')))
 writeFileSync(out + 'index.html', guide)
 
-copyFileSync('../assets/social.png',out+'social.png')
+for (const file of ['social.png', 'plasma-docs.png']) copyFileSync('../assets/social.png',out+file)
 const origin = 'https://blood-native.org'
 const full = [
   '# Blood Native', 'Source: ' + origin + '/', read('questions.md'), 'Updated 29 December 2026.', read('start.md'),

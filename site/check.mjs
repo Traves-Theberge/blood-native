@@ -39,3 +39,10 @@ assert.doesNotMatch(read('index.md'),/\]\(\.\.?\//)
 assert.ok(read('index.md').includes('/tree/main/examples/calendar)'))
 assert.ok(read('index.md').includes('/blob/main/blood/native/style.blood)'))
 assert.deepEqual([...page.matchAll(/href="#(guide-[^"]+|questions)"/g)].map(m => m[1]),sections.filter(id => id.startsWith('guide-') || id === 'questions'))
+const image = readFileSync('dist/plasma-docs.png')
+for (const tag of ['property="og:image"', 'name="twitter:image"']) {
+  assert.ok(page.includes(tag + ' content="https://blood-native.org/plasma-docs.png"'))
+}
+for (const [key, offset] of [['width',16], ['height',20]]) {
+  assert.ok(page.includes(`property="og:image:${key}" content="${image.readUInt32BE(offset)}"`))
+}

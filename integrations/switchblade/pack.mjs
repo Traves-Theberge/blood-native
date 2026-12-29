@@ -49,7 +49,7 @@ if (action === 'create' && input && dest) {
   mkdirSync(folder,{recursive:true})
   const path = join(folder,'switchblade.toml')
   if (existsSync(path)) throw Error('Choose an unused pack folder')
-  const env = Object.fromEntries(['PATH','ANDROID_HOME','ANDROID_NDK_HOME','JAVA_HOME','BLOOD_TOOLCHAIN'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]))
+  const env = Object.fromEntries(['PATH','ANDROID_HOME','ANDROID_NDK_HOME','BUILD_TOOLS','JAVA_HOME','BLOOD_TOOLCHAIN'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]))
   writeFileSync(config,JSON.stringify({app,devices,env}),{flag:'wx',mode:0o600})
   writeFileSync(path,manifest.join('\n')+'\n',{flag:'wx'})
   console.log(path)

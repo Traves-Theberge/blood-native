@@ -726,8 +726,7 @@ pub fn Test.wait<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, 
 priv fn Test.try_wait<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Test<S, Msg>, ms: f32) -> bool {
     let left = ms
     let turns: u32 = 0
-    while turns < 1000 {
-        turns += 1
+    while turns <= 1000 {
         let best: f32 = left
         let token: u32 = 0
         for a in t.screen.alarms {
@@ -736,6 +735,9 @@ priv fn Test.try_wait<S: std.Storable, Msg: std.Clone + std.Storable>(mut t: Tes
                 token = a.token
             }
         }
+        // Finishing an idle interval does not consume a callback.
+        if token != 0 && turns == 1000 { return false }
+        turns += 1
         for i in 0..t.screen.alarms.len() { t.screen.alarms[i].ms -= best }
         t.now += best.to_i64()
         if token == 0 { return true }

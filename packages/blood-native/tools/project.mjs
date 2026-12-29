@@ -94,7 +94,6 @@ export function syncProject(project) {
   const state = /((?:@[^\n]*\n\s*)*)pub struct State\b/.exec(source)?.[1] ?? ''
   const keeps = /\bJson\b/.test(state) || new RegExp(`impl\\s+std\\.Json\\s+for\\s+(${name}\\.)?State\\b`).test(source)
   const starts = /^[ \t]*(?:@\w+(?:\([^\r\n)]*\))?[ \t]+)*pub\s+fn\s+init\s*\(\s*\)/m.test(source)
-  // Only one that takes the runtime: an app may have a `step` that means something else.
   const steps = /^[ \t]*(?:@\w+(?:\([^\r\n)]*\))?[ \t]+)*pub\s+fn\s+step\s*\(\s*mut\s+\w+\s*:\s*native\.Runtime\s*</m.test(source)
   write(join(work, 'host/package.blood'), hostPackage(name, relative(join(work, 'host'), app).replaceAll(sep, '/')))
   const hash = sourceHash(project, hostSource(name, keeps, starts, steps, ''))
@@ -159,7 +158,8 @@ pub fn step(lo: u32, hi: u32, input: [u8], mut out: [u8]) -> u32 {
     let h = join(lo, hi)
     let .Some(b) = std.hot.try_box_take<Box>(h) else { return 0 }
     defer { std.hot.box_put<Box>(h, move b) }
-    ${steps ? `${name}.step(mut b.app, input)` : `b.app.step(input, ${name}.draw, ${name}.on)`}
+    ${steps ? `b.app.out.words.clear()
+    ${name}.step(mut b.app, input)` : `b.app.step(input, ${name}.draw, ${name}.on)`}
     copy_words(b.app.out.words, mut out) | 1
 }
 

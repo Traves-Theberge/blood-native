@@ -30,8 +30,16 @@ test('only a step that takes the runtime replaces the one of the library', () =>
   assert.equal(steps('namespace app\n\npub fn step(\n    mut app: native.Runtime<State, Msg>,\n    input: [u8],\n) {}\n'), true)
 })
 
+async function build(step: string) {
+  writeFileSync(join(root, 'src/step.blood'), step)
+  const project = openProject(root)
+  const { hash } = syncProject(project)
+  await buildScript(project, { hash })
+  app.reload(readFileSync(join(project.work, 'app.js'), 'utf8'))
+}
+
 test('the step of an app handles a message before the app does', async () => {
-  writeFileSync(join(root, 'src/step.blood'), `namespace app
+  await build(`namespace app
 
 fn on_first(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
     s.taps += 10
@@ -40,10 +48,20 @@ fn on_first(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
 
 pub fn step(mut app: native.Runtime<State, Msg>, input: [u8]) { app.step(input, draw, on_first) }
 `)
-  const project = openProject(root)
-  const { hash } = syncProject(project)
-  await buildScript(project, { hash })
-  app.reload(readFileSync(join(project.work, 'app.js'), 'utf8'))
   await app.tap('Tap')
   assert.ok(app.says('11'))
+})
+
+test('a step that keeps a touch to itself sends nothing', async () => {
+  await build(`namespace app
+
+pub fn step(mut app: native.Runtime<State, Msg>, input: [u8]) { if app.state.taps == 11 { app.step(input, draw, on) } }
+`)
+  await app.tap('Tap')
+  const texts = app.texts()
+  const { steps, operations } = app.stats()!
+  await app.tap('Tap')
+  assert.deepEqual(app.texts(), texts)
+  assert.ok(app.stats()!.steps > steps)
+  assert.equal(app.stats()!.operations, operations)
 })

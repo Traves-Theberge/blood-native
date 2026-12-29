@@ -29,3 +29,9 @@ assert.ok(read('llms.txt').includes('https://blood-native.org/index.md'))
 assert.ok(read('index.md').includes('## Motion'))
 const metadata = JSON.parse(page.match(/application\/ld\+json">([^<]+)/)[1])
 assert.ok(page.includes('<time datetime="' + metadata.dateModified + '">'))
+const {default:worker} = await import('./worker.mjs')
+for (const host of ['http://blood-native.org','http://www.blood-native.org','https://www.blood-native.org']) {
+  const redirect = await worker.fetch(new Request(host + '/index.md?ref=docs'),{})
+  assert.equal(redirect.status,308)
+  assert.equal(redirect.headers.get('Location'),'https://blood-native.org/index.md?ref=docs')
+}

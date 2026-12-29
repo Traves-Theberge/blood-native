@@ -14,7 +14,8 @@ export function prefersMarkdown(accept) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
-    if (url.hostname === 'www.blood-native.org') {
+    if (url.hostname === 'www.blood-native.org' || (url.hostname === 'blood-native.org' && url.protocol === 'http:')) {
+      url.protocol = 'https:'
       url.hostname = 'blood-native.org'
       return Response.redirect(url.href, 308)
     }

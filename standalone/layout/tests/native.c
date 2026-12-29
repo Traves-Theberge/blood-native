@@ -217,7 +217,30 @@ static void stretched_ratio(void) {
     BNNodeFreeRecursive(page);
 }
 
+static void insetChanges(void) {
+    BNNodeRef root = BNNodeNew(), child = BNNodeNew();
+    BNNodeInsertChild(root,child,0);
+    BNNodeStyleSetPaddingPercent(root,BNEdgeAll,10);
+    BNNodeStyleSetWidth(child,20);
+    assert(BNNodeCalculateLayout(root,100,100,BNDirectionLTR));
+    assert(BNNodeLayoutGetLeft(child)==10);
+    assert(BNNodeCalculateLayout(root,200,100,BNDirectionLTR));
+    assert(BNNodeLayoutGetLeft(child)==20);
+    BNNodeStyleSetPadding(root,BNEdgeStart,5);
+    BNNodeStyleSetBorder(root,BNEdgeLeft,1);
+    BNNodeStyleSetMargin(child,BNEdgeLeft,3);
+    BNNodeStyleSetPosition(child,BNEdgeLeft,2);
+    assert(BNNodeCalculateLayout(root,200,100,BNDirectionLTR));
+    assert(BNNodeLayoutGetLeft(child)==11);
+    BNNodeStyleSetPadding(root,BNEdgeStart,NAN);
+    BNNodeStyleSetMarginAuto(child,BNEdgeLeft);
+    assert(BNNodeCalculateLayout(root,200,100,BNDirectionLTR));
+    assert(BNNodeLayoutGetLeft(child)==162);
+    BNNodeFreeRecursive(root);
+}
+
 int main(void) {
+    insetChanges();
     stretched_ratio();
     absolute_ratio();
     cross_constraints();

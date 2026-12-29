@@ -69,6 +69,8 @@ The sheet, the text field, the switches and the alert are the phone's own.<br>
 
 ## Start
 
+[Try Tour and Counter in the interactive docs](https://blood-native.org/). The preview runs in your browser. No installation needed.
+
 ### Edit Blood in the browser
 
 Install Node 22.13 or newer, Blood 0.0.25 and the [WebAssembly build tools](#start-with-expo). Clone this repository and run these commands from its root.

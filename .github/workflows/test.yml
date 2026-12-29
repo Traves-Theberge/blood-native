@@ -39,13 +39,13 @@ jobs:
           blood test
           tests/native.sh
       - run: npm ci
+      - run: node packages/blood-native/bin/blood-native.mjs doctor
+      - run: npm test
       - name: Build and test the interactive guide
         working-directory: site
         run: |
           npm ci --ignore-scripts
           npm run build
           npm test
-      - run: node packages/blood-native/bin/blood-native.mjs doctor
-      - run: npm test
       - run: npm run test:packages
       - run: npm run check

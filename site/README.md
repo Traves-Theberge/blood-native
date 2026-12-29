@@ -18,3 +18,7 @@ The build reads docs/GUIDE.md and compiles examples/tour and examples/counter wi
 For a smoke test, open Tour, pick Springs and press Jump. Change the phone frame, restart the preview, then select Counter and press More. Search for Motion with the slash key and copy an example. Repeat on a narrow screen.
 
 The visual reference is the [Blood language site](https://blood-lang.org/). Anton ships with Tour. JetBrains Mono comes from Fontsource. Both font licenses are included in the build.
+
+## Publish
+
+After building and testing, run `wrangler deploy` from this directory with the Cloudflare account that owns blood-native.org. The Worker serves the static files, redirects www to the main host and offers Markdown at /index.md or via an explicit Accept preference on /. Check the canonical link, /robots.txt, /sitemap.xml and /llms.txt after deployment. Switch to Counter, change its value and resize across 890px. The count should stay the same.

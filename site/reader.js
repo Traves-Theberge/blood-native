@@ -56,13 +56,6 @@ for (const button of all('[data-device]')) {
   }
 }
 one('#reset').onclick = () => frame.contentWindow.location.reload()
-const compact = matchMedia('(max-width: 890px)')
-function reposition() {
-  one(compact.matches ? '#mount' : 'main').append(one('aside'))
-}
-compact.onchange = reposition
-reposition()
-
 for (const button of all('[data-copy]')) {
   button.onclick = async () => {
     const code = button.closest('.snippet').querySelector('code')

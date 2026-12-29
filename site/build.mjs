@@ -49,5 +49,27 @@ const sections = pages.map(page => {
 const guide = read('index.html')
   .replace('GUIDE_LINKS',links.join(''))
   .replace('GUIDE_BODY',() => sections.join(''))
+  .replace('QUESTIONS',() => md.render(read('questions.md')))
   .replace('START',() => md.render(read('start.md')))
 writeFileSync(out + 'index.html', guide)
+
+copyFileSync('../assets/social.png',out+'social.png')
+const origin = 'https://blood-native.org'
+const full = [
+  '# Blood Native', 'Source: ' + origin + '/', read('questions.md'), read('start.md'),
+  '## Run it with Expo\n\nInstall the [build tools](' + repo + '#readme). Run `npx blood-native doctor`, then `npx blood-native new my-app`. In my-app run `npx expo start`.',
+  ...pages.map(p => '## ' + p.replace(/\]\((\.{0,2}\/?[\w./-]+\.md(?:#[\w-]+)?)\)/g,(_,href) => '](' + new URL(href,repo+'blob/main/docs/').href + ')'))
+].join('\n\n')
+writeFileSync(out+'index.md',full)
+writeFileSync(out+'llms.txt',`# Blood Native
+
+> Build native iOS and Android apps in Blood using Plasma or Expo.
+
+## Documentation
+
+- [Guide](${origin}/index.md): Setup, examples, controls, layout, testing and debugging.
+- [Interactive examples](${origin}/): Tour and Counter running in WebAssembly.
+- [Source](${repo}): Code, supported platforms and limitations.
+`)
+writeFileSync(out+'robots.txt','User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n')
+writeFileSync(out+'sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+origin+'/</loc></url></urlset>\n')

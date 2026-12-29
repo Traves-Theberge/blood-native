@@ -1,6 +1,6 @@
 # Docs
 
-[Run the interactive guide locally](../site/README.md) to try Tour and Counter in a browser.
+[Open the interactive guide](https://blood-native.org/) or [run it locally](../site/README.md) to try Tour and Counter in a browser.
 
 For people who write apps:
 

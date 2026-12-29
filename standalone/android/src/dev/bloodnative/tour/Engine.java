@@ -123,18 +123,17 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     }
 
     @Override public void close() {
-        halt(false);
+        halt();
         roots = Collections.emptyList();
     }
 
-    private void halt(boolean failed) {
+    private void halt() {
         if (closed) return;
         closed = true;
         clock.removeFrameCallback(this);
         handler.removeCallbacksAndMessages(null);
         timers.clear();
         if (close(lo, hi) == 0) {
-            if (failed) relaunch = true;
             reportTrap("close");
         }
         for (int token : calls) onCancel.cancel(token);
@@ -151,6 +150,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     }
 
     private void reportTrap(String operation) {
+        relaunch = true;
         android.util.Log.e("Plasma", "Blood trapped during " + operation + ": " + trap());
     }
 
@@ -160,7 +160,7 @@ final class Engine implements AutoCloseable, Choreographer.FrameCallback {
     }
 
     private void stopAfterFailure() {
-        halt(true);
+        halt();
         onTrap.run();
     }
 

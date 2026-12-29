@@ -12,7 +12,7 @@ func exercise(_ scenario: Int32) {
         var stops = 0
         engine.onStop = {
             precondition(closes == (scenario == 1 ? 0 : 1))
-            precondition(Engine.requiresRelaunch == (scenario == 18 || scenario == 19))
+            precondition(Engine.requiresRelaunch == (scenario <= 3 || scenario == 18 || scenario == 19))
             stops += 1
         }
         var cancelled = [Int]()
@@ -44,7 +44,7 @@ func exercise(_ scenario: Int32) {
     precondition(closes == (scenario == 1 ? 0 : 1))
 }
 
-for scenario: Int32 in 1...16 { exercise(scenario) }
+for scenario: Int32 in 4...16 { exercise(scenario) }
 
 mode = 17
 steps = 0
@@ -61,14 +61,24 @@ autoreleasepool {
     precondition(commits == 2 && steps == 2)
 }
 precondition(closes == 1)
-exercise(CommandLine.arguments.contains("malformed-close") ? 19 : 18)
+let failure = Int32(CommandLine.arguments[1])!
+if failure == 20 {
+    mode = failure
+    closes = 0
+    autoreleasepool { _ = Engine() }
+} else {
+    exercise(failure)
+}
+precondition(Engine.requiresRelaunch)
+let finalSteps = steps
+let finalCloses = closes
 for _ in 0..<30 {
     autoreleasepool {
         let refused = Engine()
         var notified = false
         refused.onStop = { notified = true }
         refused.start(UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 800)))
-        precondition(notified && steps == 2 && closes == 1)
+        precondition(notified && steps == finalSteps && closes == finalCloses)
     }
 }
 print("Passed Plasma engine traps and malformed output")

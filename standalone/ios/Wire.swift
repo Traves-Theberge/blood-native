@@ -167,19 +167,19 @@ final class Engine {
     deinit {
         frame?.invalidate()
         for timer in timers.values { timer.cancel() }
-        if opened { _ = bn_close(handle[0], handle[1]) }
+        closeRuntime()
     }
 
     private func check(_ result: UInt32) -> Bool {
         guard result == 0 else { return true }
+        Self.requiresRelaunch = true
         let reason = blood_last_trap_msg().map { String(cString: $0) } ?? "unknown"
         Logger().error("Plasma stopped after a Blood trap: \(reason, privacy: .private)")
         stop()
         return false
     }
 
-    private func stop() {
-        stopped = true
+    private func closeRuntime() {
         if opened {
             opened = false
             if bn_close(handle[0], handle[1]) == 0 {
@@ -187,6 +187,11 @@ final class Engine {
                 Logger().error("Plasma could not release the failed runtime. Quit the app to reclaim its memory.")
             }
         }
+    }
+
+    private func stop() {
+        stopped = true
+        closeRuntime()
         out.buffer = []
         out.names.removeAll()
         nodes.removeAll()

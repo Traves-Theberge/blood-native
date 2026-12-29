@@ -13,7 +13,8 @@ class ImportPack(unittest.TestCase):
         self.assertIn('"?"', self.source(url="https://example.org/?q={arg}", arg="Query"))
 
     def test_rejects_unsafe_commands(self):
-        for bad in [dict(url="file:///etc/hosts"), dict(title='$name'), dict(argv=['open']),
+        for bad in [dict(url='https://example.org/?q=#{arg}', arg='Query'),
+                    dict(url="file:///etc/hosts"), dict(title='$name'), dict(argv=['open']),
                     dict(url='https://example.org/{clipboard}'), dict(url='https://example.org/?q={arg}'),
                     dict(url='https://{arg}', arg='Host'), dict(url='https://example.org/"')]:
             with self.subTest(bad=bad), self.assertRaises(ValueError):

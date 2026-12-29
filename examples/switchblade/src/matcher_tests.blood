@@ -78,3 +78,9 @@ test "match_sw_full returns Acronym directly on decisive word-start initials" {
     assert ((m.hl_mask64 >> 7) & 1) == 1
     assert ((m.hl_mask64 >> 14) & 1) == 1
 }
+
+test "a distant word start does not displace a valid short match" {
+    let hit = match_tight_fuzzy_dp("blood native docs", compute_word_starts("Blood Native docs"), "bld", false)
+    assert hit.class is MatchClass.TightFuzzy
+    assert hit.hl_mask64 == 19
+}

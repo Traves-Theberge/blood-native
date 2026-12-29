@@ -29,7 +29,7 @@ def generate(packs):
                 raise ValueError('Declare an arg for a trailing placeholder')
             prefix = url.removesuffix('{arg}')
             parts = urlsplit(prefix)
-            if not re.fullmatch(r'https://[a-zA-Z0-9./_~?&%#=+-]+',prefix) or not parts.hostname or (arg and not parts.query.endswith('=')):
+            if not re.fullmatch(r'https://[a-zA-Z0-9./_~?&%#=+-]+',prefix) or not parts.hostname or (arg and ('#' in prefix or not parts.query.endswith('='))):
                 raise ValueError('Expected a literal HTTPS address with optional final query argument')
             kind = '?' if arg else '↗'
             lines.append(f'    offer(mut rows, terms, recent, "{key}", "{title}", "{parts.hostname}", "{kind}", "{prefix}")')
@@ -41,5 +41,5 @@ def generate(packs):
 if __name__ == '__main__':
     root = Path(__file__).parent
     files = [root / 'switchblade.toml', *map(Path, sys.argv[1:])]
-    source = generate([tomllib.loads(path.read_text()) for path in files])
-    (root / 'src/extensions.blood').write_text(source)
+    source = generate([tomllib.loads(path.read_text(encoding='utf-8')) for path in files])
+    (root / 'src/extensions.blood').write_text(source, encoding='utf-8')

@@ -77,9 +77,8 @@ priv fn pow_f64(base: f64, exp: f64) -> f64 {
             if exp >= 0.0 { return p }
             return if p == 0.0 || !is_finite_f64(p) { pow_u64(1.0 / base, k) } else { 1.0 / p }
         }
-        let ab: f64 = base.abs()
-        if ab == 1.0 { return 1.0 }
-        return if (ab > 1.0 && exp > 0.0) || (ab < 1.0 && exp < 0.0) { 1.0 / 0.0 } else { 0.0 }
+        // All representable integral exponents this large are even.
+        return std.f64.pow(base.abs(), exp)
     }
     if base < 0.0 { return 0.0 / 0.0 }
     std.f64.pow(base, exp)
@@ -155,7 +154,10 @@ priv fn has_calc_op(s: str) -> bool {
         else if std.text.is_ascii_digit(b) { has_digit = true }
         i = i + 1
     }
-    if !has_space { return false }
+    if !has_space {
+        let lower = std.text.lower(span)
+        return has_digit && (lower.ends_with("pi") || lower.ends_with("tau"))
+    }
     if has_digit { return true }
     let lo: str = std.text.lower(span)
     lo.contains("pi") || lo.contains("tau") || lo.ends_with(" e") || lo.contains(" e ")

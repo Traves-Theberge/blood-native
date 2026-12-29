@@ -292,55 +292,53 @@ priv fn match_tight_fuzzy_dp(low: str, ws_mask: u64, term: str, is_file: bool) -
         row_max = next_max
     }
 
-    let best_end: u64 = 0
     let best_sc: i32 = 0
-    for j: u64 in row_min..(row_max + 1) {
-        if prev_m[j] > best_sc {
-            best_sc = prev_m[j]
-            best_end = j
-        }
-    }
-    if best_sc <= 0 { return MatchReceipt {} }
-
-    let hl: u64 = 0
-    let cur_j: u64 = best_end
-    let last_j: u64 = best_end
-    let total_gaps: u64 = 0
-    let jumps: u64 = 0
-    let valid = true
-    let k = tl
-    while k > 0 {
-        let i = k - 1
-        if cur_j >= 64 {
-            valid = false
-            break ()
-        }
-        hl = hl | (1 << cur_j)
-        if i + 1 < tl {
-            let g = last_j - cur_j - 1
-            if g > 0 {
-                total_gaps = total_gaps + g
-                jumps = jumps + 1
-            }
-        }
-        last_j = cur_j
-        if i > 0 {
-            let nxt = bt[i * 64 + cur_j]
-            if nxt == 255 {
+    let best_mask: u64 = 0
+    let candidate = false
+    for best_end: u64 in row_min..(row_max + 1) {
+        if prev_m[best_end] <= best_sc { continue }
+        candidate = true
+        let hl: u64 = 0
+        let cur_j: u64 = best_end
+        let last_j: u64 = best_end
+        let total_gaps: u64 = 0
+        let jumps: u64 = 0
+        let valid = true
+        let k = tl
+        while k > 0 {
+            let i = k - 1
+            if cur_j >= 64 {
                 valid = false
                 break ()
             }
-            cur_j = nxt.to_u64()
+            hl = hl | (1 << cur_j)
+            if i + 1 < tl {
+                let g = last_j - cur_j - 1
+                if g > 0 {
+                    total_gaps = total_gaps + g
+                    jumps = jumps + 1
+                }
+            }
+            last_j = cur_j
+            if i > 0 {
+                let nxt = bt[i * 64 + cur_j]
+                if nxt == 255 {
+                    valid = false
+                    break ()
+                }
+                cur_j = nxt.to_u64()
+            }
+            k = i
         }
-        k = i
+        let half_tl = tl / 2
+        let max_gaps: u64 = if is_file { 8 } else if half_tl > 2 { half_tl } else { 2 }
+        if !valid || !m_bit_set(ws_mask, last_j) || total_gaps > max_gaps || (is_file && jumps > 2) { continue }
+        best_sc = prev_m[best_end]
+        best_mask = hl
     }
-    let half_tl = tl / 2
-    let max_gaps: u64 = if is_file { 8 } else if half_tl > 2 { half_tl } else { 2 }
-    if !valid || !m_bit_set(ws_mask, last_j) || total_gaps > max_gaps || (is_file && jumps > 2) {
-        MatchReceipt { class: MatchClass.LooseFuzzy, lexical_cb: 0, hl_mask64: 0 }
-    } else {
-        MatchReceipt { class: MatchClass.TightFuzzy, lexical_cb: best_sc.to_i64(), hl_mask64: hl }
-    }
+    if !candidate { return MatchReceipt {} }
+    if best_sc == 0 { return MatchReceipt { class: MatchClass.LooseFuzzy, lexical_cb: 0, hl_mask64: 0 } }
+    MatchReceipt { class: MatchClass.TightFuzzy, lexical_cb: best_sc.to_i64(), hl_mask64: best_mask }
 }
 
 @budget(max_heap_allocs: 0)

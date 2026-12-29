@@ -39,6 +39,11 @@ jobs:
           blood test
           tests/native.sh
       - run: npm ci
+      - name: Test Switchblade integrations
+        run: |
+          node --test integrations/switchblade/pack.test.mjs
+          python3 -B examples/switchblade/test_import.py
+          node packages/blood-native/bin/blood-native.mjs test --project examples/switchblade
       - run: node packages/blood-native/bin/blood-native.mjs doctor
       - run: npm test
       - run: npm run test:packages

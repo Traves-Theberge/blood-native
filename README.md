@@ -119,6 +119,17 @@ Clone this repository and install Blood 0.0.25. Boot one arm64 iPhone simulator 
 
 [Setup and device selection](standalone/README.md#try-tour) · [Create your own app](standalone/README.md#create-an-app) · [Profile a Plasma build](standalone/README.md#inspect-a-plasma-build)
 
+### Switchblade on mobile and desktop
+
+**On your phone**, try the [Switchblade Plasma example](examples/switchblade). Type `bnd` to find Blood Native docs, or enter `15% of 240` and tap **Copy result**. It uses the search matcher and calculator from [Anomaly’s Switchblade](https://github.com/anomalyco/switchblade) with native iOS and Android controls. The example supports HTTPS command packs and runs without Expo or JavaScript.
+
+```sh
+standalone/plasma run ios examples/switchblade
+standalone/plasma run android examples/switchblade emulator-5580
+```
+
+**On your Mac**, install the [Blood Native command pack](integrations/switchblade) in Switchblade. Search for **Blood Native** to launch your app, record taps or run tests. Try **Find UI bugs** on the [Inbox example](packages/blood-native/tests/verify-navigation) to see how two taps turn into a failing regression test.
+
 ### Tour Lab
 
 Tap **Explore demos** and scroll to **Lab**. Start with **Repro**. Add an item, tap **Coupon** twice, then tap **Remove**. The cart is empty, but the total is −5. **Minimize failure** drops the extra tap. **Try fix** replays the three remaining taps and shows a total of 0. **Share test** exports a failing Blood test for the original cart.

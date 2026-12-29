@@ -84,6 +84,31 @@ test('Windows finds clang.exe and wasm-ld.exe in the NDK, and starts clang witho
   assert.equal(wasmEnvironment().BLOOD_CC, clang)
 })
 
+test('Windows finds clang.exe and wasm-ld.exe where LLVM installs them, after the NDK', (t) => {
+  const root = folder()
+  const bin = join(root, 'LLVM/bin')
+  const clang = file(join(bin, 'clang.exe'))
+  const linker = file(join(bin, 'wasm-ld.exe'))
+  const ndk = join(root, 'ndk')
+  const ndkClang = file(join(ndk, 'toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe'))
+  const ndkLinker = file(join(ndk, 'toolchains/llvm/prebuilt/windows-x86_64/bin/wasm-ld.exe'))
+  answers(t, root, 'wasm32')
+  windows(t, {
+    ProgramFiles: root,
+    ANDROID_NDK_HOME: undefined,
+    ANDROID_HOME: undefined,
+    ANDROID_SDK_ROOT: undefined,
+    BLOOD_CC: undefined,
+    BLOOD_WASM_LD: undefined,
+    HOME: root,
+    USERPROFILE: root,
+    PATH: '',
+  })
+  assert.deepEqual(findWasmTools(), { clang, linker })
+  process.env.ANDROID_NDK_HOME = ndk
+  assert.deepEqual(findWasmTools(), { clang: ndkClang, linker: ndkLinker })
+})
+
 function androidStudio(t: TestContext) {
   const home = folder()
   const ndk = join(home, 'AppData/Local/Android/Sdk/ndk/27.1.12297006')

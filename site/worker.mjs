@@ -19,20 +19,25 @@ export default {
       url.hostname = 'blood-native.org'
       return Response.redirect(url.href, 308)
     }
-    const guide = url.pathname === '/'
-    const markdown = guide && prefersMarkdown(request.headers.get('Accept') ?? '')
-    if (markdown) url.pathname = '/index.md'
+    if (/^\/(docs|guide)\/?$/.test(url.pathname)) {
+      url.pathname = '/guide/getting-started/'
+      return Response.redirect(url.href, 308)
+    }
+    const path = url.pathname.replace(/index\.md$/, '')
+    const guide = /^\/(guide\/[a-z0-9-]+\/)?$/.test(path)
+    const negotiate = guide && path === url.pathname
+    if (negotiate && prefersMarkdown(request.headers.get('Accept') ?? '')) url.pathname += 'index.md'
     const asset = await env.ASSETS.fetch(new Request(url, request))
+    if (!guide || !asset.ok) return asset
     const response = new Response(asset.body, asset)
-    if (guide) {
-      response.headers.append('Vary','Accept')
-      response.headers.set('Link','<https://blood-native.org/>; rel="canonical", </index.md>; rel="alternate"; type="text/markdown"')
-    }
-    if (asset.ok && url.pathname === '/index.md') {
+    if (negotiate) response.headers.append('Vary','Accept')
+    const canonical = '<https://blood-native.org' + path + '>; rel="canonical"'
+    if (url.pathname.endsWith('index.md')) {
       response.headers.set('Content-Type','text/markdown; charset=utf-8')
-      response.headers.set('Link','<https://blood-native.org/>; rel="canonical"')
+      response.headers.set('Link',canonical)
+    } else {
+      response.headers.set('Link',canonical + ', <' + path + 'index.md>; rel="alternate"; type="text/markdown"')
     }
-    if (url.pathname.startsWith('/tour/') || url.pathname.startsWith('/counter/')) response.headers.set('X-Robots-Tag','noindex')
     return response
   }
 }

@@ -14,6 +14,6 @@ Use Expo if you want to preview your app in Expo Go or use Expo modules. Check t
 
 ### Where do the screenshots come from?
 
-They show native apps running in the iOS Simulator and Android emulator. Pick a platform and screen to compare them. To interact with the apps, run Tour or Counter locally using the Plasma instructions below.
+They show native apps running in the iOS Simulator and Android emulator. Pick a platform and screen to compare them. To interact with the apps, run Tour or Counter locally using the [Plasma instructions](/guide/plasma/).
 
 Written by [Erkam Yaman](https://github.com/erkamyaman). [Source and examples](https://github.com/erkamyaman/blood-native).

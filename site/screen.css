@@ -114,4 +114,5 @@ nav.open{top:calc(var(--bar) + 48px);max-height:calc(100dvh - var(--bar) - 48px)
 .hero p{max-width:470px}
 .actions a{font-size:14px;padding:10px 13px;gap:5px}
 footer{font-size:13px;gap:15px}
+footer .author{flex-basis:100%}
 }

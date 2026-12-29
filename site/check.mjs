@@ -9,6 +9,7 @@ assert.ok(routes.length >= 24)
 const titles = new Set()
 for (const route of routes) {
   const html = read(route+'index.html')
+  assert.ok(html.includes('href="https://erkamyaman.dev/" rel="author"'))
   const docs = route.startsWith('/guide/')
   assert.doesNotMatch(html, /<iframe|app\.wasm|{{\w+}}/i)
   const meta = JSON.parse(html.match(/application\/ld\+json">([^<]+)/)[1])

@@ -87,7 +87,7 @@ export function syncProject(project) {
   )
   const sources = bloodFiles(app).filter((path) => !path.endsWith('_tests.blood')).map((path) => readFileSync(path, 'utf8'))
   const name = /name:\s*"([^"]+)"/.exec(readFileSync(join(app, 'package.blood'), 'utf8'))?.[1] ?? 'app'
-  const source = sources.map(text => text.replace(/\/\/[^\n]*|"""[\s\S]*?"""|"(?:\\.|[^"\\])*"/g, ' ')).filter(text => {
+  const source = sources.map(text => text.replace(/\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"""[\s\S]*?"""|"(?:\\.|[^"\\])*"/g, ' ')).filter(text => {
     const namespace = /^[ \t]*namespace\s+([\w.]+)/m.exec(text)?.[1]
     return !namespace || namespace === name
   }).join('\n')

@@ -204,6 +204,45 @@ func checkLabelReuse() {
     renderer.render()
 }
 
+func checkVoiceOver() {
+    let parent = engine.roots[0]
+    let choice = Node(id: 900041, kind: "View")
+    choice.props = ["accessible": true, "accessibilityRole": "button", "accessibilityLabel": "Ada",
+                    "accessibilityState": ["selected": true, "disabled": true]]
+    let caption = Node(id: 900042, kind: "Paragraph")
+    let text = Node(id: 900043, kind: "RawText")
+    text.props["text"] = "Choose"
+    caption.children = [text]
+    choice.children = [caption]
+    parent.children.append(choice)
+    defer {
+        parent.children.removeLast()
+        renderer.render()
+    }
+    renderer.render()
+    let view = descendants(root).first { $0.accessibilityIdentifier == "bn-900041" }!
+    precondition(view.isAccessibilityElement && view.accessibilityLabel == "Ada")
+    precondition(view.accessibilityTraits.contains([.button, .selected, .notEnabled]))
+    choice.props["accessibilityLabel"] = nil
+    renderer.render()
+    precondition(view.accessibilityLabel == "Choose")
+    text.props["text"] = "Chosen"
+    renderer.render()
+    precondition(view.accessibilityLabel == "Chosen")
+    choice.props["accessibilityState"] = ["disabled": false]
+    for (name, trait) in [("link", UIAccessibilityTraits.link), ("header", .header), ("image", .image)] {
+        choice.props["accessibilityRole"] = name
+        choice.needsUpdate = true
+        renderer.render()
+        precondition(view.accessibilityTraits == trait)
+    }
+    choice.props = [:]
+    choice.needsUpdate = true
+    renderer.render()
+    precondition(!view.isAccessibilityElement && view.accessibilityTraits.isEmpty)
+}
+
+checkVoiceOver()
 checkOrder()
 checkMountedFrames()
 checkRepaint()

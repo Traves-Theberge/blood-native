@@ -46,7 +46,7 @@ jobs:
           python3 -B examples/switchblade/test_import.py
           node packages/blood-native/bin/blood-native.mjs test --project examples/switchblade
       - run: node packages/blood-native/bin/blood-native.mjs doctor
-      - run: npm test
+      - run: npm run verify
       - name: Build and test the documentation
         working-directory: site
         run: |
@@ -54,4 +54,3 @@ jobs:
           npm run build
           npm test
       - run: npm run test:packages
-      - run: npm run check

@@ -72,6 +72,42 @@ export function openProject(root) {
   return { root, app, options, work: join(root, '.blood-native') }
 }
 
+// Keep declarations outside literals. An interpolation can itself contain
+// quoted strings, comments and nested blocks, so track its closing brace.
+function declarationSource(text) {
+  const stack = []
+  let result = '', start = 0
+  for (let i = 0; i < text.length; i++) {
+    const end = stack.at(-1)
+    if (end && end !== '}') {
+      if (text[i] === '\\') i++
+      else if (end !== "'" && text.startsWith('${', i)) {
+        stack.push('}')
+        i++
+      } else if (text.startsWith(end, i)) {
+        i += end.length - 1
+        stack.pop()
+        if (!stack.length) start = i + 1
+      }
+      continue
+    }
+    if (text.startsWith('//', i)) {
+      if (!end) result += text.slice(start, i)
+      const newline = text.indexOf('\n', i)
+      if (newline < 0) return result
+      i = newline
+      if (!end) start = i
+    } else if (text[i] === '"' || text[i] === "'") {
+      if (!end) result += text.slice(start, i) + ' '
+      const quote = text.startsWith('"""', i) ? '"""' : text[i]
+      stack.push(quote)
+      i += quote.length - 1
+    } else if (end && text[i] === '{') stack.push('}')
+    else if (end && text[i] === '}') stack.pop()
+  }
+  return stack.length ? result : result + text.slice(start)
+}
+
 export function syncProject(project) {
   const { root, app, work, options } = project
   mkdirSync(join(work, 'host'), { recursive: true })
@@ -87,7 +123,7 @@ export function syncProject(project) {
   )
   const sources = bloodFiles(app).filter((path) => !path.endsWith('_tests.blood')).map((path) => readFileSync(path, 'utf8'))
   const name = /name:\s*"([^"]+)"/.exec(readFileSync(join(app, 'package.blood'), 'utf8'))?.[1] ?? 'app'
-  const source = sources.map(text => text.replace(/\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"""[\s\S]*?"""|"(?:\\.|[^"\\])*"/g, ' ')).filter(text => {
+  const source = sources.map(declarationSource).filter(text => {
     const namespace = /^[ \t]*namespace\s+([\w.]+)/m.exec(text)?.[1]
     return !namespace || namespace === name
   }).join('\n')

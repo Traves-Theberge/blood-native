@@ -28,6 +28,13 @@ test('only a step that takes the runtime replaces the one of the library', () =>
 fn quote() -> u8 { return '"' }
 pub fn step(mut app: native.Runtime<State, Msg>, input: [u8]) { let note = "ok" }
 `), true)
+  assert.equal(steps(`namespace app
+fn label() -> str { "\${if true { "ok" } else { "\\\"" }}" }
+pub fn init() -> State { State {} }
+pub fn step(mut app: native.Runtime<State, Msg>, input: [u8]) {}
+fn suffix() -> str { "end" }
+`), true)
+  assert.equal(syncProject(project).starts, true)
   assert.equal(steps('namespace app\n'), false)
   assert.equal(steps('namespace app\nlet note = """\npub fn step(mut app: native.Runtime<State, Msg>, input: [u8]) {}\n"""'), false)
   assert.equal(steps('namespace app\n\npub fn step(mut s: State) { s.taps += 1 }\n'), false)

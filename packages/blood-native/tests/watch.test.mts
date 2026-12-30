@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -79,6 +79,57 @@ test('files in new, moved and replaced folders are heard until the watch stops',
   replace(join(root, home), 'fifth')
   await wait(200)
   assert.deepEqual([...heard], [])
+})
+
+test('linked source and image targets are watched through replacement', { skip: process.platform === 'win32' }, async (t) => {
+  const root = temporary(t)
+  const shared = temporary(t)
+  const names = ['main.blood', 'photo.png']
+  for (const name of names) {
+    writeFileSync(join(shared, name), 'first')
+    symlinkSync(join(shared, name), join(root, name))
+  }
+  const { hears } = follow(t, root)
+  for (const name of names) {
+    await hears(name, () => writeFileSync(join(shared, name), 'second'))
+    await hears(name, () => replace(join(shared, name), 'third'))
+  }
+})
+
+test('stopping a folder with a trailing slash also stops nested watches', async (t) => {
+  const root = temporary(t)
+  mkdirSync(join(root, 'screens'))
+  const { heard, stop } = follow(t, root + '/')
+  stop()
+  writeFileSync(join(root, 'screens/home.blood'), 'first')
+  await wait(200)
+  assert.deepEqual([...heard], [])
+})
+
+test('a nested failure on startup throws before calling the error handler', { skip: process.platform === 'win32' }, (t) => {
+  const root = temporary(t)
+  mkdirSync(join(root, 'screens'))
+  symlinkSync('loop', join(root, 'screens/loop'))
+  const errors: unknown[] = []
+  assert.throws(() => watchFolder(root, () => {}, (error: unknown) => errors.push(error)), { code: 'ELOOP' })
+  assert.deepEqual(errors, [])
+})
+
+test('stopping during discovery does not leave a new watcher behind', async (t) => {
+  const root = temporary(t)
+  const added = join(root, 'screens')
+  const heard: string[] = []
+  const stop = watchFolder(root, (name: string) => {
+    if (!heard.length && name !== 'screens') return
+    heard.push(name)
+    stop()
+  }, (error: Error) => assert.fail(error))
+  t.after(stop)
+  mkdirSync(added)
+  await until(() => heard.length > 0, 'Did not hear screens')
+  writeFileSync(join(added, 'home.blood'), 'first')
+  await wait(200)
+  assert.deepEqual(heard, ['screens'])
 })
 
 function counter(t: TestContext) {

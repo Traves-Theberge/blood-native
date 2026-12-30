@@ -1,14 +1,11 @@
-import { lstatSync, readdirSync, watch } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { lstatSync, readdirSync, realpathSync, statSync, watch } from 'node:fs'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 
 export function watchFolder(folder, changed, failed) {
-  if (process.platform !== 'linux') {
-    const watcher = watch(folder, { recursive: true }, (_, name) => changed(name))
-    watcher.on('error', failed)
-    return () => watcher.close()
-  }
-
+  const root = resolve(folder)
   const watchers = new Map()
+  let closed = false
+  let starting = true
   const forget = (path) => {
     for (const [followed, watcher] of watchers) {
       if (followed !== path && !followed.startsWith(path + sep)) continue
@@ -16,40 +13,63 @@ export function watchFolder(folder, changed, failed) {
       watchers.delete(followed)
     }
   }
-  const follow = (path, told) => {
-    const watcher = watch(path, (kind, name) => {
-      if (!name) return changed(null)
-      const target = join(path, name)
-      changed(relative(folder, target))
-      if (kind === 'rename') look(target)
+  const stop = () => {
+    closed = true
+    for (const watcher of watchers.values()) watcher.close()
+    watchers.clear()
+  }
+  const listen = (path, directory, event) => {
+    const watcher = watch(directory, (kind, name) => {
+      if (watchers.get(path) === watcher) event(kind, name)
     })
-    watcher.on('error', failed)
+    watcher.on('error', (error) => {
+      if (watchers.get(path) === watcher) failed(error)
+    })
     watchers.set(path, watcher)
-    for (const entry of readdirSync(path, { withFileTypes: true })) {
-      const target = join(path, entry.name)
-      if (told) changed(relative(folder, target))
-      if (entry.isDirectory()) attempt(() => follow(target, told))
+  }
+  const inspect = (path, entry, told) => {
+    if (closed) return
+    if (entry.isDirectory()) return follow(path, told)
+    if (entry.isSymbolicLink() && statSync(path).isFile()) {
+      const target = realpathSync(path)
+      listen(path, dirname(target), (_, name) => {
+        if (!name || name === basename(target)) changed(relative(root, path))
+      })
     }
   }
-  const look = (path) => {
-    forget(path)
-    attempt(() => {
-      if (lstatSync(path).isDirectory()) follow(path, true)
+  const follow = (path, told) => {
+    listen(path, path, (kind, name) => {
+      if (!name) return changed(null)
+      const target = join(path, name)
+      changed(relative(root, target))
+      if (!closed && kind === 'rename') {
+        forget(target)
+        attempt(() => inspect(target, lstatSync(target), true))
+      }
     })
+    for (const entry of readdirSync(path, { withFileTypes: true })) {
+      if (closed) return
+      const target = join(path, entry.name)
+      if (told) changed(relative(root, target))
+      attempt(() => inspect(target, entry, told))
+    }
   }
   const attempt = (step) => {
     try {
       step()
     } catch (error) {
-      if (!['ENOENT', 'ENOTDIR'].includes(error.code)) failed(error)
+      if (['ENOENT', 'ENOTDIR'].includes(error.code)) return
+      if (starting) throw error
+      failed(error)
     }
   }
 
   try {
-    follow(folder, false)
+    follow(root, false)
+    starting = false
   } catch (error) {
-    forget(folder)
+    stop()
     throw error
   }
-  return () => forget(folder)
+  return stop
 }

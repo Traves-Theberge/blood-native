@@ -36,7 +36,7 @@ const groups: Record<string, Record<string, string>> = {
     hitSlop needsOffscreenAlphaCompositing renderToHardwareTextureAndroid removeClippedSubviews nestedScrollEnabled lineBreakStrategyIOS
     includeFontPadding textAlignVertical keyboardAppearance clearButtonMode enabled colors on thumbColor trackColorForTrue trackColorForFalse
     trackTintColor url uri selectable blurEffect largeTitleHideShadow topInsetEnabled progressViewOffset gestureResponseDistance nativeBackButtonDismissalEnabled preventNativeDismiss consumeTopInset type
-    largeTitleBackgroundColor backButtonDisplayMode sheetLargestUndimmedDetent onLayout cursorColor selectionHandleColor statusBarStyle edges scrollToOverflowEnabled
+    largeTitleBackgroundColor backButtonDisplayMode sheetLargestUndimmedDetent onLayout onTextLayout cursorColor selectionHandleColor statusBarStyle edges scrollToOverflowEnabled
     bbWidth bbHeight minX minY vbWidth vbHeight align meetOrSlice d cx cy r x y rx ry x1 y1 x2 y2
     fill fillOpacity fillRule stroke strokeOpacity strokeWidth strokeLinecap strokeLinejoin strokeMiterlimit propList
     navStateRequest rejectStaleNavStateUpdates tabBarTintColor screenKey isTitleUndefined badgeValue iconType iconResourceName iconImageSource
@@ -61,6 +61,7 @@ const groups: Record<string, Record<string, string>> = {
     .split(/\s+/).map((name) => [(/^\d/.test(name) ? 'W' : '') + name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/-/g, '_').toUpperCase(), ROLES[name] ?? name])),
   C: Object.fromEntries(`focus blur setTextAndSelection scrollTo scrollToEnd setValue setNativeValue setNativeRefreshing setRefreshing flashScrollIndicators`
     .split(/\s+/).map((name) => [name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase(), name])),
+  W: { DESCRIBED_BY: 'aria-describedby', INVALID: 'aria-invalid' },
 }
 
 const table: string[] = []

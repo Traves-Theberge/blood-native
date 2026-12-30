@@ -31,7 +31,7 @@ func exercise(_ scenario: Int32) {
         engine.setFramesActive(false)
         engine.setFramesActive(true)
         engine.requestFrame()
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        if !Engine.requiresRelaunch { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
         let decoder = Mirror(reflecting: engine).descendant("out")!
         let buffer = Mirror(reflecting: decoder).descendant("buffer") as! [UInt32]
         precondition(buffer.capacity == 0, "Stopped runtime retained its output buffer")
@@ -61,6 +61,10 @@ autoreleasepool {
     precondition(commits == 2 && steps == 2)
 }
 precondition(closes == 1)
+let sibling = Engine()
+let idle = Engine()
+var idleStops = 0
+idle.onStop = { idleStops += 1 }
 let failure = Int32(CommandLine.arguments[1])!
 if failure == 20 {
     mode = failure
@@ -71,6 +75,18 @@ if failure == 20 {
 }
 precondition(Engine.requiresRelaunch)
 let finalSteps = steps
+let beforeSibling = closes
+var siblingStops = 0
+sibling.onStop = { siblingStops += 1 }
+let siblingView = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+sibling.start(siblingView)
+sibling.update(siblingView, keyboard: 210)
+precondition(steps == finalSteps && closes == beforeSibling + 1 && siblingStops == 1)
+precondition(idleStops == 0)
+RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+precondition(steps == finalSteps && closes == beforeSibling + 2 && idleStops == 1 && siblingStops == 1)
+idle.start(siblingView)
+precondition(steps == finalSteps && closes == beforeSibling + 2 && idleStops == 1)
 let finalCloses = closes
 for _ in 0..<30 {
     autoreleasepool {

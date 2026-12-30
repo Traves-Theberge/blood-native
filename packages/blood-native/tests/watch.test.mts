@@ -125,6 +125,7 @@ test('stopping during discovery does not leave a new watcher behind', async (t) 
     stop()
   }, (error: Error) => assert.fail(error))
   t.after(stop)
+  await wait(100)
   mkdirSync(added)
   await until(() => heard.length > 0, 'Did not hear screens')
   writeFileSync(join(added, 'home.blood'), 'first')
@@ -136,7 +137,7 @@ function counter(t: TestContext) {
   const root = temporary(t)
   cpSync(join(repository, 'examples/counter/src'), join(root, 'src'), { recursive: true })
   writeFileSync(join(root, 'package.json'), '{"name":"watched"}')
-  writeFileSync(join(root, 'build'), "require('node:fs').writeFileSync(process.argv.at(-1), 'compiled')")
+  writeFileSync(join(root, 'build'), "require('node:fs').writeFileSync(process.argv.at(-1), Buffer.from([0,97,115,109,1,0,0,0]))")
   for (const name of ['BLOOD', 'BLOOD_CC', 'BLOOD_WASM_LD']) {
     const before = process.env[name]
     process.env[name] = process.execPath
@@ -176,11 +177,22 @@ test('Metro builds after every replaced file', { timeout: 30000 }, async (t) => 
   })
   let output = ''
   child.stdout.on('data', (text) => (output += text))
-  const builds = () => output.match(/built in|could not build/g)?.length ?? 0
+  const builds = () => output.match(/built in/g)?.length ?? 0
   await until(() => output.includes('watching'), 'Metro did not start watching')
   for (const count of [2, 3, 4]) {
     await wait(200)
     replace(join(root, 'src/main.blood'), `// ${count}\n`)
     await until(() => builds() === count, `Did not start build ${count}: ${output}`)
   }
+})
+
+test('linked folders report new pictures and edits without following cycles', { skip: process.platform === 'win32' }, async t => {
+  const root = temporary(t)
+  const shared = temporary(t)
+  symlinkSync(shared, join(root, 'linked'))
+  symlinkSync(root, join(shared, 'back'))
+  const { hears } = follow(t, root)
+  const photo = join(shared, 'cover.png')
+  await hears(join('linked', 'cover.png'), () => writeFileSync(photo, 'first'))
+  await hears(join('linked', 'cover.png'), () => replace(photo, 'second'))
 })

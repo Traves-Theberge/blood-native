@@ -27,31 +27,37 @@ export function watchFolder(folder, changed, failed) {
     })
     watchers.set(path, watcher)
   }
-  const inspect = (path, entry, told) => {
+  const inspect = (path, entry, told, ancestors) => {
     if (closed) return
-    if (entry.isDirectory()) return follow(path, told)
-    if (entry.isSymbolicLink() && statSync(path).isFile()) {
+    if (entry.isDirectory()) return follow(path, told, ancestors)
+    if (!entry.isSymbolicLink()) return
+    const info = statSync(path)
+    if (info.isDirectory()) return follow(path, told, ancestors)
+    if (info.isFile()) {
       const target = realpathSync(path)
       listen(path, dirname(target), (_, name) => {
         if (!name || name === basename(target)) changed(relative(root, path))
       })
     }
   }
-  const follow = (path, told) => {
+  const follow = (path, told, ancestors = []) => {
+    const directory = realpathSync(path)
+    if (ancestors.includes(directory)) return
+    const chain = [...ancestors, directory]
     listen(path, path, (kind, name) => {
       if (!name) return changed(null)
       const target = join(path, name)
       changed(relative(root, target))
       if (!closed && kind === 'rename') {
         forget(target)
-        attempt(() => inspect(target, lstatSync(target), true))
+        attempt(() => inspect(target, lstatSync(target), true, chain))
       }
     })
     for (const entry of readdirSync(path, { withFileTypes: true })) {
       if (closed) return
       const target = join(path, entry.name)
       if (told) changed(relative(root, target))
-      attempt(() => inspect(target, entry, told))
+      attempt(() => inspect(target, entry, told, chain))
     }
   }
   const attempt = (step) => {

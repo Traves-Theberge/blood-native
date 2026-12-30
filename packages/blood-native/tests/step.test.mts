@@ -6,6 +6,7 @@ import { after, test } from 'node:test'
 import { buildScript } from '../tools/compile.mjs'
 import { openProject, repository, syncProject } from '../tools/project.mjs'
 import { openExample } from './open.mts'
+import { replay } from '../tools/replay.mjs'
 
 const app = await openExample('template')
 const root = mkdtempSync(join(tmpdir(), 'blood-native-step-'))
@@ -24,6 +25,7 @@ test('only a step that takes the runtime replaces the one of the library', () =>
     return syncProject(project).steps
   }
   assert.equal(steps('namespace app\n'), false)
+  assert.equal(steps('namespace app\nlet note = """\npub fn step(mut app: native.Runtime<State, Msg>, input: [u8]) {}\n"""'), false)
   assert.equal(steps('namespace app\n\npub fn step(mut s: State) { s.taps += 1 }\n'), false)
   assert.equal(steps('namespace app\n\n// pub fn step(mut app: native.Runtime<State, Msg>, input: [u8]) {}\n'), false)
   assert.equal(steps('namespace app.other\n\npub fn step(mut app: native.Runtime<u32, u32>, input: [u8]) {}\n'), false)
@@ -52,6 +54,8 @@ pub fn step(mut app: native.Runtime<State, Msg>, input: [u8]) { app.step(input, 
 `)
   await app.tap('Tap')
   assert.ok(app.says('11'))
+  const result = replay(root, { version: 1, steps: [['tap', 'page/tap']], expect: ['page/line/count', '11'] })
+  assert.equal(result.status, 'passed')
 })
 
 test('a step that keeps a touch to itself sends nothing', async () => {
